@@ -234,7 +234,9 @@ const POVendorBox = ({
                 </option>
                 {(availableAreas || []).map((area) => (
                   <option key={area} value={area}>
-                    {area}
+                    {area.toUpperCase() === "ALL"
+                      ? "ALL (All Areas)"
+                      : area}
                   </option>
                 ))}
               </select>

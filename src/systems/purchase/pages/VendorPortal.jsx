@@ -63,12 +63,6 @@ const VendorPortal = () => {
   const [companyName, setCompanyName] = useState("");
   const { companies, fetchCompanies } = useCompanyStore();
 
-  useEffect(() => {
-    if (!companies || companies.length === 0) {
-      fetchCompanies();
-    }
-  }, [companies, fetchCompanies]);
-
   const [poList, setPoList] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -95,6 +89,12 @@ const VendorPortal = () => {
     }
     return Boolean(authorizedContact);
   }, [vendorData, authorizedDistrict, authorizedContact]);
+
+  useEffect(() => {
+    if (isAuthorized && (!companies || companies.length === 0)) {
+      fetchCompanies();
+    }
+  }, [isAuthorized, companies, fetchCompanies]);
 
   const handleVerify = async (e) => {
     if (e) e.preventDefault();
@@ -135,7 +135,7 @@ const VendorPortal = () => {
       // Immediately fetch latest POs so pending items appear without requiring a refresh
       setIsVerifying(true);
       try {
-        await fetchPortalData(true);
+        await fetchPortalData(true, authInfo);
       } finally {
         setIsVerifying(false);
       }
@@ -168,7 +168,7 @@ const VendorPortal = () => {
 
         setIsVerifying(true);
         try {
-          await fetchPortalData(true);
+          await fetchPortalData(true, authInfo);
         } finally {
           setIsVerifying(false);
         }
@@ -190,6 +190,7 @@ const VendorPortal = () => {
     setAuthorizedArea(null);
     setPhoneInput("");
     setPhoneAuthError("");
+    setPoList([]);
   };
   
   // Expanded PO Tracking
@@ -264,18 +265,19 @@ const VendorPortal = () => {
 
       // 3. Strict Phone Matching (if PO has a recorded phone)
       if (poPhoneClean && authPhoneClean) {
-        if (poPhoneClean !== authPhoneClean) {
+        if (authAreaLower !== "all" && poPhoneClean !== authPhoneClean) {
           return false;
         }
       }
 
       // 4. Strict Area Matching (if PO has a recorded area)
       if (poArea) {
-        if (authAreaLower) {
-          if (poArea !== authAreaLower) {
+        // If authorized contact is assigned to "ALL", they have full visibility across all areas in this district
+        if (authAreaLower && authAreaLower !== "all") {
+          if (poArea !== authAreaLower && poArea !== "all") {
             return false;
           }
-        } else if (poPhoneClean && authPhoneClean && poPhoneClean !== authPhoneClean) {
+        } else if (!authAreaLower && poPhoneClean && authPhoneClean && poPhoneClean !== authPhoneClean) {
           return false;
         }
       }
@@ -301,15 +303,10 @@ const VendorPortal = () => {
   const [pdfData, setPdfData] = useState(null);
 
   // Fetch Vendor details and purchase orders
-  const fetchPortalData = async (silent = false) => {
+  const fetchPortalData = async (silent = false, authOverride = null) => {
     try {
       if (!silent) setLoading(true);
       setError(null);
-
-      // Ensure companies are loaded for reliable district matching
-      if (!companies || companies.length === 0) {
-        try { await fetchCompanies(); } catch (e) {}
-      }
 
       // 1. Resolve vendor profile by numeric ID, VN-xxx prefix, or party_name
       let vendorRow = null;
@@ -380,6 +377,7 @@ const VendorPortal = () => {
       setVendorData(enrichedVendor);
 
       // Check session storage for existing authorization
+      let effectiveAuth = authOverride || null;
       try {
         const savedAuth = sessionStorage.getItem(`drinqkart_vendor_auth_${vendorRow.id}`);
         if (savedAuth) {
@@ -408,18 +406,20 @@ const VendorPortal = () => {
               }
 
               if (matched && matched.district) {
-                setAuthorizedContact({
+                effectiveAuth = {
                   ...parsed,
                   district: matched.district,
                   area: matched.area || parsed.area || "",
                   name: matched.name || parsed.name || ""
-                });
+                };
+                setAuthorizedContact(effectiveAuth);
                 setAuthorizedDistrict(matched.district);
                 setAuthorizedArea(matched.area || parsed.area || null);
               } else {
                 sessionStorage.removeItem(`drinqkart_vendor_auth_${vendorRow.id}`);
               }
             } else {
+              effectiveAuth = parsed;
               setAuthorizedContact(parsed);
               setAuthorizedDistrict(null);
               setAuthorizedArea(null);
@@ -427,6 +427,17 @@ const VendorPortal = () => {
           }
         }
       } catch (e) {}
+
+      // PERFORMANCE OPTIMIZATION: Do NOT load purchase orders until user is authenticated
+      if (!effectiveAuth) {
+        setPoList([]);
+        return;
+      }
+
+      // Ensure companies are loaded for reliable district matching (only after authentication)
+      if (!companies || companies.length === 0) {
+        try { await fetchCompanies(); } catch (e) {}
+      }
 
       const targetParty = (vendorRow.party_name || "").trim();
       const targetCompany = (vendorRow.company_name || "").trim();
@@ -511,14 +522,13 @@ const VendorPortal = () => {
       fetchPortalData();
     }
 
-    // Poll instead of an unfiltered Realtime subscription (external vendors
-    // would otherwise each hold a Realtime connection on all PO changes)
+    // Poll instead of an unfiltered Realtime subscription (only when authenticated)
     const intervalId = setInterval(() => {
-      if (vendorId && !document.hidden) fetchPortalData(true);
+      if (vendorId && !document.hidden && isAuthorized) fetchPortalData(true);
     }, 60000);
 
     return () => clearInterval(intervalId);
-  }, [vendorId]);
+  }, [vendorId, isAuthorized]);
 
   // Fetch PO items when expanding a card
   const handleToggleExpand = async (po) => {

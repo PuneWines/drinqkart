@@ -161,14 +161,14 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
     }
   }, [location.pathname]);
 
-  const isTrainingMode = location.pathname === '/systems/profile' && 
+  const isTrainingMode = location.pathname === '/systems/profile' &&
     (new URLSearchParams(location.search).get('mode') === 'training' || new URLSearchParams(location.search).get('tab') === 'training');
 
   const selectedSysParam = new URLSearchParams(location.search).get('sys') || 'checklist';
 
   if (!activeSystem || activeSystem.id === 'whatsapp') return null;
 
-  const ActiveIcon = isTrainingMode 
+  const ActiveIcon = isTrainingMode
     ? (systems.find(s => s.id === selectedSysParam)?.icon || Video)
     : (displayedMobileSystem || activeSystem).icon || Layers;
 
@@ -231,11 +231,10 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
                     key={sys.id}
                     type="button"
                     onClick={() => setMobileSystemId(sys.id)}
-                    className={`px-2.5 py-1 text-[11px] font-bold rounded-md whitespace-nowrap shrink-0 transition-all cursor-pointer ${
-                      isSelected
+                    className={`px-2.5 py-1 text-[11px] font-bold rounded-md whitespace-nowrap shrink-0 transition-all cursor-pointer ${isSelected
                         ? 'bg-[#2C1D11] text-[#C9A84C] shadow-xs font-extrabold'
                         : 'text-[#1c120c] hover:bg-black/10'
-                    }`}
+                      }`}
                   >
                     {sys.label}
                   </button>
@@ -271,9 +270,9 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
                       const hasPerm = Array.isArray(rawAccess) && rawAccess.some(item => {
                         if (typeof item !== 'string') return false;
                         const itemLower = item.toLowerCase().trim();
-                        return itemLower.startsWith('system-training.') || 
-                               itemLower.includes(sys.id) || 
-                               itemLower.includes(sysNameLower);
+                        return itemLower.startsWith('system-training.') ||
+                          itemLower.includes(sys.id) ||
+                          itemLower.includes(sysNameLower);
                       });
 
                       if (Array.isArray(rawAccess) && rawAccess.length > 0 && !hasPerm) {
@@ -290,11 +289,10 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
                         key={`mobile-training-${sys.id}`}
                         to={navTo}
                         onClick={handleMobileSubtabClick}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold ${
-                          isSelected
+                        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold ${isSelected
                             ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] shadow-sm font-bold'
                             : 'text-[#2C1D11] hover:bg-[#C9A84C]/10'
-                        }`}
+                          }`}
                       >
                         <SysIcon size={16} className={`shrink-0 ${isSelected ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
                         <span className="truncate">{sys.label}</span>
@@ -310,96 +308,93 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
                     </div>
                   )}
                   {(displayedMobileSystem?.subtabs || []).map((sub, index) => {
-                if (sub.type === 'header') {
-                  return (
-                    <div
-                      key={`mobile-header-${index}`}
-                      className="text-[10px] font-extrabold tracking-widest text-[#8C6D23] uppercase pt-3 pb-1 px-3"
-                    >
-                      {sub.label}
-                    </div>
-                  );
-                }
-
-                if (sub.children && sub.children.length > 0) {
-                  const isChildActive = sub.children.some((child) => isSubtabActive(child.to, child));
-                  const isParentActive = isSubtabActive(sub.to, sub) || isChildActive;
-                  const isExpanded = expandedTabs[sub.label] ?? isParentActive;
-                  const ParentIcon = getSubtabIcon(sub.label);
-
-                  return (
-                    <div key={`mobile-${sub.label || index}`} className="space-y-1">
-                      <div
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${
-                          isParentActive
-                            ? 'bg-[#C9A84C]/15 text-[#8C6D23] font-bold'
-                            : 'text-[#2C1D11] hover:bg-[#C9A84C]/10'
-                        }`}
-                      >
-                        <Link
-                          to={sub.to}
-                          onClick={handleMobileSubtabClick}
-                          className="flex items-center gap-3 min-w-0 flex-1"
+                    if (sub.type === 'header') {
+                      return (
+                        <div
+                          key={`mobile-header-${index}`}
+                          className="text-[10px] font-extrabold tracking-widest text-[#8C6D23] uppercase pt-3 pb-1 px-3"
                         >
-                          <ParentIcon size={16} className={`shrink-0 ${isParentActive ? 'text-[#8C6D23]' : 'text-[#C9A84C]'}`} />
-                          <span className="truncate">{sub.label}</span>
-                        </Link>
-                        <button
-                          onClick={(e) => toggleTabExpand(sub.label, e)}
-                          className="p-1 text-[#8C6D23]"
-                        >
-                          {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-                        </button>
-                      </div>
-
-                      {isExpanded && (
-                        <div className="pl-3 space-y-1 border-l-2 border-[#C9A84C]/30 ml-4 my-1">
-                          {sub.children.map((child, cIdx) => {
-                            const isThisChildActive = isSubtabActive(child.to, child);
-                            const ChildIcon = getSubtabIcon(child.label);
-
-                            return (
-                              <Link
-                                key={`mobile-child-${child.to || cIdx}`}
-                                to={child.to}
-                                onClick={handleMobileSubtabClick}
-                                className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-semibold ${
-                                  isThisChildActive
-                                    ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] font-bold'
-                                    : 'text-[#2C1D11] hover:bg-[#C9A84C]/10'
-                                }`}
-                              >
-                                <ChildIcon size={14} className={`shrink-0 ${isThisChildActive ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
-                                <span className="truncate">{child.label}</span>
-                              </Link>
-                            );
-                          })}
+                          {sub.label}
                         </div>
-                      )}
-                    </div>
-                  );
-                }
+                      );
+                    }
 
-                const isActive = isSubtabActive(sub.to, sub);
-                const SubIcon = getSubtabIcon(sub.label);
+                    if (sub.children && sub.children.length > 0) {
+                      const isChildActive = sub.children.some((child) => isSubtabActive(child.to, child));
+                      const isParentActive = isSubtabActive(sub.to, sub) || isChildActive;
+                      const isExpanded = expandedTabs[sub.label] ?? isParentActive;
+                      const ParentIcon = getSubtabIcon(sub.label);
 
-                return (
-                  <Link
-                    key={`mobile-sub-${sub.to || index}`}
-                    to={sub.to}
-                    onClick={handleMobileSubtabClick}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold ${
-                      isActive
-                        ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] shadow-sm font-bold'
-                        : 'text-[#2C1D11] hover:bg-[#C9A84C]/10'
-                    }`}
-                  >
-                    <SubIcon size={16} className={`shrink-0 ${isActive ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
-                    <span className="truncate">{sub.label}</span>
-                  </Link>
-                );
-              })}
-              </>
+                      return (
+                        <div key={`mobile-${sub.label || index}`} className="space-y-1">
+                          <div
+                            className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold ${isParentActive
+                                ? 'bg-[#C9A84C]/15 text-[#8C6D23] font-bold'
+                                : 'text-[#2C1D11] hover:bg-[#C9A84C]/10'
+                              }`}
+                          >
+                            <Link
+                              to={sub.to}
+                              onClick={handleMobileSubtabClick}
+                              className="flex items-center gap-3 min-w-0 flex-1"
+                            >
+                              <ParentIcon size={16} className={`shrink-0 ${isParentActive ? 'text-[#8C6D23]' : 'text-[#C9A84C]'}`} />
+                              <span className="truncate">{sub.label}</span>
+                            </Link>
+                            <button
+                              onClick={(e) => toggleTabExpand(sub.label, e)}
+                              className="p-1 text-[#8C6D23]"
+                            >
+                              {isExpanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+                            </button>
+                          </div>
+
+                          {isExpanded && (
+                            <div className="pl-3 space-y-1 border-l-2 border-[#C9A84C]/30 ml-4 my-1">
+                              {sub.children.map((child, cIdx) => {
+                                const isThisChildActive = isSubtabActive(child.to, child);
+                                const ChildIcon = getSubtabIcon(child.label);
+
+                                return (
+                                  <Link
+                                    key={`mobile-child-${child.to || cIdx}`}
+                                    to={child.to}
+                                    onClick={handleMobileSubtabClick}
+                                    className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-semibold ${isThisChildActive
+                                        ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] font-bold'
+                                        : 'text-[#2C1D11] hover:bg-[#C9A84C]/10'
+                                      }`}
+                                  >
+                                    <ChildIcon size={14} className={`shrink-0 ${isThisChildActive ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
+                                    <span className="truncate">{child.label}</span>
+                                  </Link>
+                                );
+                              })}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+
+                    const isActive = isSubtabActive(sub.to, sub);
+                    const SubIcon = getSubtabIcon(sub.label);
+
+                    return (
+                      <Link
+                        key={`mobile-sub-${sub.to || index}`}
+                        to={sub.to}
+                        onClick={handleMobileSubtabClick}
+                        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold ${isActive
+                            ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] shadow-sm font-bold'
+                            : 'text-[#2C1D11] hover:bg-[#C9A84C]/10'
+                          }`}
+                      >
+                        <SubIcon size={16} className={`shrink-0 ${isActive ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
+                        <span className="truncate">{sub.label}</span>
+                      </Link>
+                    );
+                  })}
+                </>
               )}
             </div>
 
@@ -439,7 +434,7 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
           className="h-full bg-white border-r border-[#C9A84C]/20 flex flex-col text-[#1A1A1A] font-sans shrink-0 relative select-none shadow-sm overflow-hidden"
         >
           {/* Active System Header Title Card - Brown Yellow & Gold Styling */}
-          <div className="p-3 flex items-center justify-between shadow-xs border-b border-[#C9A84C]/30 shrink-0"> 
+          <div className="p-3 flex items-center justify-between shadow-xs border-b border-[#C9A84C]/30 shrink-0">
             <div className="flex items-center gap-2.5 overflow-hidden">
               <div className="p-1.5 rounded-md bg-[#C9A84C] text-[#1c120c] shrink-0 font-bold shadow-xs">
                 <ActiveIcon size={18} />
@@ -471,67 +466,66 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
 
           {/* Subtabs Menu */}
           <div className="flex-1 min-h-0 p-3 space-y-1.5 overflow-y-auto overflow-x-hidden [ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-              {isTrainingMode ? (
-                <>
-                  {!isCollapsed && (
-                    <div className="text-[9px] font-extrabold tracking-widest text-[#8C6D23] uppercase pt-1 pb-2 px-3 select-none">
-                      System Training Pages
-                    </div>
-                  )}
-                  {systems.map((sys) => {
-                    const sysNameLower = sys.label.toLowerCase().trim();
-                    const role = (user?.role || (typeof localStorage !== 'undefined' ? localStorage.getItem('role') || localStorage.getItem('currentUserRole') : '') || '').toLowerCase().trim();
-                    const isAdmin =
-                      role === 'admin' ||
-                      role === 'masteradmin' ||
-                      role === 'superadmin' ||
-                      role === 'hod';
+            {isTrainingMode ? (
+              <>
+                {!isCollapsed && (
+                  <div className="text-[9px] font-extrabold tracking-widest text-[#8C6D23] uppercase pt-1 pb-2 px-3 select-none">
+                    System Training Pages
+                  </div>
+                )}
+                {systems.map((sys) => {
+                  const sysNameLower = sys.label.toLowerCase().trim();
+                  const role = (user?.role || (typeof localStorage !== 'undefined' ? localStorage.getItem('role') || localStorage.getItem('currentUserRole') : '') || '').toLowerCase().trim();
+                  const isAdmin =
+                    role === 'admin' ||
+                    role === 'masteradmin' ||
+                    role === 'superadmin' ||
+                    role === 'hod';
 
-                    if (!isAdmin) {
-                      let rawAccess = user?.master_user_system_page_access || localStorage.getItem('master_user_system_page_access') || [];
-                      if (typeof rawAccess === 'string') {
-                        try { rawAccess = JSON.parse(rawAccess); } catch (e) { rawAccess = []; }
-                      }
-                      if (!Array.isArray(rawAccess) && rawAccess && typeof rawAccess === 'object') {
-                        rawAccess = Object.keys(rawAccess);
-                      }
-
-                      const hasPerm = Array.isArray(rawAccess) && rawAccess.some(item => {
-                        if (typeof item !== 'string') return false;
-                        const itemLower = item.toLowerCase().trim();
-                        return itemLower.startsWith('system-training.') || 
-                               itemLower.includes(sys.id) || 
-                               itemLower.includes(sysNameLower);
-                      });
-
-                      if (Array.isArray(rawAccess) && rawAccess.length > 0 && !hasPerm) {
-                        return null;
-                      }
+                  if (!isAdmin) {
+                    let rawAccess = user?.master_user_system_page_access || localStorage.getItem('master_user_system_page_access') || [];
+                    if (typeof rawAccess === 'string') {
+                      try { rawAccess = JSON.parse(rawAccess); } catch (e) { rawAccess = []; }
+                    }
+                    if (!Array.isArray(rawAccess) && rawAccess && typeof rawAccess === 'object') {
+                      rawAccess = Object.keys(rawAccess);
                     }
 
-                    const SysIcon = sys.icon || FileText;
-                    const isSelected = selectedSysParam === sys.id;
-                    const navTo = `/systems/profile?mode=training&sys=${sys.id}`;
+                    const hasPerm = Array.isArray(rawAccess) && rawAccess.some(item => {
+                      if (typeof item !== 'string') return false;
+                      const itemLower = item.toLowerCase().trim();
+                      return itemLower.startsWith('system-training.') ||
+                        itemLower.includes(sys.id) ||
+                        itemLower.includes(sysNameLower);
+                    });
 
-                    return (
-                      <Link
-                        key={`training-${sys.id}`}
-                        to={navTo}
-                        title={isCollapsed ? sys.label : undefined}
-                        className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
-                          isSelected
-                            ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] shadow-md font-bold'
-                            : 'text-[#2C1D11] hover:bg-[#C9A84C]/10 hover:text-[#8C6D23]'
+                    if (Array.isArray(rawAccess) && rawAccess.length > 0 && !hasPerm) {
+                      return null;
+                    }
+                  }
+
+                  const SysIcon = sys.icon || FileText;
+                  const isSelected = selectedSysParam === sys.id;
+                  const navTo = `/systems/profile?mode=training&sys=${sys.id}`;
+
+                  return (
+                    <Link
+                      key={`training-${sys.id}`}
+                      to={navTo}
+                      title={isCollapsed ? sys.label : undefined}
+                      className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${isSelected
+                          ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] shadow-md font-bold'
+                          : 'text-[#2C1D11] hover:bg-[#C9A84C]/10 hover:text-[#8C6D23]'
                         }`}
-                      >
-                        <SysIcon size={16} className={`shrink-0 ${isSelected ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
-                        {!isCollapsed && <span className="truncate">{sys.label}</span>}
-                      </Link>
-                    );
-                  })}
-                </>
-              ) : (
-                activeSystem.subtabs.map((sub, index) => {
+                    >
+                      <SysIcon size={16} className={`shrink-0 ${isSelected ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
+                      {!isCollapsed && <span className="truncate">{sys.label}</span>}
+                    </Link>
+                  );
+                })}
+              </>
+            ) : (
+              activeSystem.subtabs.map((sub, index) => {
                 if (sub.type === 'header') {
                   if (isCollapsed) return <div key={`header-${index}`} className="my-2 border-t border-[#C9A84C]/20" />;
                   return (
@@ -553,11 +547,10 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
                   return (
                     <div key={sub.label || index} className="space-y-1">
                       <div
-                        className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
-                          isParentActive
+                        className={`flex items-center justify-between px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${isParentActive
                             ? 'bg-[#C9A84C]/15 text-[#8C6D23] font-bold'
                             : 'text-[#2C1D11] hover:bg-[#C9A84C]/10 hover:text-[#8C6D23]'
-                        }`}
+                          }`}
                       >
                         <Link
                           to={sub.to}
@@ -588,11 +581,10 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
                               <Link
                                 key={child.to || cIdx}
                                 to={child.to}
-                                className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-semibold transition-all duration-150 ${
-                                  isThisChildActive
+                                className={`flex items-center gap-2.5 px-3 py-2 rounded-md text-xs font-semibold transition-all duration-150 ${isThisChildActive
                                     ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] shadow-sm font-bold'
                                     : 'text-[#2C1D11] hover:bg-[#C9A84C]/10 hover:text-[#8C6D23]'
-                                }`}
+                                  }`}
                               >
                                 <ChildIcon size={14} className={`shrink-0 ${isThisChildActive ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
                                 <span className="truncate">{child.label}</span>
@@ -613,19 +605,18 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
                     key={sub.to || index}
                     to={sub.to}
                     title={isCollapsed ? sub.label : undefined}
-                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${
-                      isActive
+                    className={`flex items-center gap-3 px-3 py-2.5 rounded-lg text-xs font-semibold transition-all duration-150 ${isActive
                         ? 'bg-gradient-to-r from-[#C9A84C] to-[#d4b457] text-[#1c120c] shadow-md font-bold'
                         : 'text-[#2C1D11] hover:bg-[#C9A84C]/10 hover:text-[#8C6D23]'
-                    }`}
+                      }`}
                   >
                     <SubIcon size={16} className={`shrink-0 ${isActive ? 'text-[#1c120c]' : 'text-[#C9A84C]'}`} />
                     {!isCollapsed && <span className="truncate">{sub.label}</span>}
                   </Link>
                 );
               })
-              )}
-            </div>
+            )}
+          </div>
 
           {/* Bottom Attribution */}
           <div className="p-3 border-t border-[#C9A84C]/20 bg-[#FAFAFA] text-left shrink-0 mt-auto">

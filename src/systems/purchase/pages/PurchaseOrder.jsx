@@ -160,9 +160,14 @@ const PurchaseOrder = () => {
 
   const normalizePoItem = (item) => {
     const closingQty =
-      item.closingQty != null && item.closingQty !== ""
-        ? parseFloat(item.closingQty) || 0
+      item.closingQty != null && item.closingQty !== "" && item.closingQty !== "—"
+        ? (isNaN(Number(item.closingQty)) ? item.closingQty : parseFloat(item.closingQty))
         : item.closingQty;
+
+    const perDaySale =
+      item.perDaySale != null && item.perDaySale !== "" && item.perDaySale !== "—"
+        ? (isNaN(Number(item.perDaySale)) ? item.perDaySale : parseFloat(item.perDaySale))
+        : item.perDaySale;
 
     const hasApprovedBox =
       item.approvedBox !== undefined &&
@@ -199,6 +204,7 @@ const PurchaseOrder = () => {
     return {
       ...item,
       closingQty,
+      perDaySale,
       poBox: item.poBox !== undefined ? item.poBox : poBox,
       poQty: item.poQty !== undefined ? item.poQty : poQty,
       orderBox: item.orderBox,
@@ -504,6 +510,127 @@ const PurchaseOrder = () => {
     );
   };
 
+  const [shopStockMap, setShopStockMap] = useState({});
+
+  const effectiveShopName = useMemo(() => {
+    if (selectedShop && selectedShop !== "All") return selectedShop;
+    if (filteredApprovedItems.length > 0) {
+      return (
+        filteredApprovedItems[0]?.shopName ||
+        filteredApprovedItems[0]?.shop_name ||
+        ""
+      );
+    }
+    return "";
+  }, [selectedShop, filteredApprovedItems]);
+
+  useEffect(() => {
+    let isCancelled = false;
+
+    const fetchShopStockAndSales = async () => {
+      if (!effectiveShopName) return;
+
+      const cleanShop = effectiveShopName.trim();
+      const stockMap = {};
+
+      try {
+        let query = supabase
+          .from("stock_balance")
+          .select("store_name, snapshot_date, item_description, closing_qty, qty_out")
+          .order("snapshot_date", { ascending: false })
+          .limit(2500);
+
+        if (cleanShop && cleanShop.toLowerCase() !== "all") {
+          query = query.ilike("store_name", `%${cleanShop}%`);
+        }
+
+        const { data: stockRows, error: stockErr } = await query;
+        if (!stockErr && stockRows && stockRows.length > 0) {
+          const itemDateGroups = {};
+          const allDates = new Set();
+
+          stockRows.forEach((r) => {
+            const desc = (r.item_description || "").trim().toLowerCase();
+            if (!desc) return;
+            allDates.add(r.snapshot_date);
+
+            if (!itemDateGroups[desc]) {
+              itemDateGroups[desc] = {
+                latestClosingQty: null,
+                latestDate: null,
+                totalQtyOut: 0,
+              };
+            }
+
+            const grp = itemDateGroups[desc];
+            if (!grp.latestDate || r.snapshot_date > grp.latestDate) {
+              grp.latestDate = r.snapshot_date;
+              grp.latestClosingQty =
+                r.closing_qty != null && r.closing_qty !== ""
+                  ? parseFloat(r.closing_qty)
+                  : null;
+            }
+            if (r.qty_out != null && r.qty_out !== "") {
+              grp.totalQtyOut += parseFloat(r.qty_out) || 0;
+            }
+          });
+
+          const totalDays = Math.min(Math.max(1, allDates.size), 7);
+          Object.keys(itemDateGroups).forEach((descKey) => {
+            const grp = itemDateGroups[descKey];
+            const avgSale =
+              totalDays > 0 ? (grp.totalQtyOut / totalDays).toFixed(1) : "0";
+            stockMap[descKey] = {
+              closingQty: grp.latestClosingQty,
+              perDaySale: parseFloat(avgSale) || 0,
+            };
+          });
+        }
+      } catch (e) {
+        console.warn("Could not query stock_balance:", e);
+      }
+
+      // Query fallback from purchase_approved_indent_items
+      try {
+        const { data: indentFallback } = await supabase
+          .from("purchase_approved_indent_items")
+          .select("item_name, closing_qty, per_day_sale_last_month")
+          .order("id", { ascending: false })
+          .limit(500);
+
+        if (indentFallback) {
+          indentFallback.forEach((r) => {
+            const k = (r.item_name || "").trim().toLowerCase();
+            if (k && !stockMap[k]) {
+              stockMap[k] = {
+                closingQty:
+                  r.closing_qty != null && r.closing_qty !== ""
+                    ? parseFloat(r.closing_qty)
+                    : null,
+                perDaySale:
+                  r.per_day_sale_last_month != null &&
+                  r.per_day_sale_last_month !== ""
+                    ? parseFloat(r.per_day_sale_last_month)
+                    : null,
+              };
+            }
+          });
+        }
+      } catch (e) {
+        console.warn("Fallback stock query notice:", e);
+      }
+
+      if (!isCancelled) {
+        setShopStockMap(stockMap);
+      }
+    };
+
+    fetchShopStockAndSales();
+    return () => {
+      isCancelled = true;
+    };
+  }, [effectiveShopName]);
+
   const itemsForActiveParty = useMemo(() => {
     let list = [];
     if (poMode === "manual") {
@@ -519,12 +646,27 @@ const PurchaseOrder = () => {
       );
     }
 
-    list = list.map((item) =>
-      normalizePoItem({
+    list = list.map((item) => {
+      const nameKey = (item.itemName || item.item_name || "").trim().toLowerCase();
+      const stockInfo = shopStockMap[nameKey];
+
+      const closingQty =
+        item.closingQty != null && item.closingQty !== "" && item.closingQty !== "—"
+          ? item.closingQty
+          : (stockInfo?.closingQty != null ? stockInfo.closingQty : item.closingQty);
+
+      const perDaySale =
+        item.perDaySale != null && item.perDaySale !== "" && item.perDaySale !== "—"
+          ? item.perDaySale
+          : (stockInfo?.perDaySale != null ? stockInfo.perDaySale : item.perDaySale);
+
+      return normalizePoItem({
         ...item,
+        closingQty,
+        perDaySale,
         ...(itemOverrides[item.id] || {}),
-      }),
-    );
+      });
+    });
 
     // Sort items by name (ascending) first, then by ML quantity (ascending)
     return list.sort((a, b) => {
@@ -546,6 +688,7 @@ const PurchaseOrder = () => {
     manualItems,
     addedExcludedItems,
     itemOverrides,
+    shopStockMap,
   ]);
 
   const alreadyAddedIds = useMemo(() => {
@@ -959,6 +1102,9 @@ const PurchaseOrder = () => {
         ? roundedBox.toString()
         : Math.ceil(bottleQty).toString();
 
+    const nameKey = trimmedName.toLowerCase();
+    const stockInfo = shopStockMap[nameKey];
+
     const newItemObj = {
       id: `manual-${Date.now()}-${Math.random()}`,
       itemName: trimmedName,
@@ -972,6 +1118,8 @@ const PurchaseOrder = () => {
       qtyType,
       displayQty,
       shopName: selectedShop,
+      closingQty: stockInfo?.closingQty != null ? stockInfo.closingQty : null,
+      perDaySale: stockInfo?.perDaySale != null ? stockInfo.perDaySale : null,
     };
 
     setManualItems((prev) => [...prev, newItemObj]);
@@ -1865,6 +2013,67 @@ const PurchaseOrder = () => {
             "warning",
           );
         }
+      } else if (poMode === "manual" && insertedPoId) {
+        try {
+          // Clear any pending approved indent items for this activeParty and shop
+          const matchingPendingItems = transformActivePartyItems(
+            filteredApprovedItems,
+            activeParty,
+          );
+          const pendingIds = matchingPendingItems.map((i) => i.id).filter(Boolean);
+          if (pendingIds.length > 0) {
+            await supabase
+              .from("purchase_approved_indent_items")
+              .update({
+                po_status: "ordered",
+                po_id: insertedPoId,
+                updated_at: new Date().toISOString(),
+              })
+              .in("id", pendingIds);
+          }
+
+          const { party: targetParty, company: targetScope } = parsePartyAndCompany(activeParty);
+          let manualQuery = supabase
+            .from("purchase_approved_indent_items")
+            .update({
+              po_status: "ordered",
+              po_id: insertedPoId,
+              updated_at: new Date().toISOString(),
+            })
+            .eq("party_name", targetParty)
+            .or("po_status.eq.pending,po_status.is.null");
+
+          if (targetScope) {
+            manualQuery = manualQuery.eq("company_scope", targetScope);
+          }
+          if (selectedShop && selectedShop !== "All") {
+            manualQuery = manualQuery.eq("shop_name", selectedShop);
+          }
+          await manualQuery;
+
+          // Also update dashboard records for these indent items
+          const nowIso = new Date().toISOString();
+          for (const itm of matchingPendingItems) {
+            const cleanIndent = (itm.unique_indent_id || itm.indent_id || "").split("::")[0].trim();
+            if (cleanIndent) {
+              await supabase
+                .from("purchase_dashboard")
+                .update({
+                  po_id: insertedPoId,
+                  po_number: freshPoNumber,
+                  po_action: "PO Generated (Manual PO)",
+                  po_emp_code: currentEmpCode,
+                  po_generated_at: nowIso,
+                  updated_at: nowIso,
+                })
+                .eq("indent_id", cleanIndent)
+                .eq("item_name", itm.itemName || itm.item_name);
+            }
+          }
+          console.log("✅ Pending approved indent items marked as ordered on manual PO generation");
+        } catch (mErr) {
+          console.error("⚠️ Failed to update pending indent items on manual PO creation:", mErr);
+        }
       }
 
       // Update deleted/removed items in database to be is_excluded: true
@@ -2039,6 +2248,7 @@ const PurchaseOrder = () => {
       setSelectedTransporter("");
       setSelectedReceiver("");
       setShippingError("");
+      setManualItems([]);
 
       // Re-fetch next PO number and refresh page data
       await loadPageData();

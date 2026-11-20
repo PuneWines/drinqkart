@@ -204,7 +204,46 @@ const POItemsTable = ({
               {orderQtyRows.map((item, i) => {
                 const currentPoBox = item.poBox !== undefined && item.poBox !== null ? item.poBox : (item.hasApprovedInDb ? item.approvedBox : item.orderBox);
                 const currentPoQty = item.poQty !== undefined && item.poQty !== null ? item.poQty : (item.hasApprovedInDb ? item.approvedQty : item.orderQty);
-                const perDaySaleVal = item.per_day_sale_last_month ?? item.perDaySale ?? "—";
+
+                const closingQtyRaw =
+                  item.closingQty != null && item.closingQty !== ""
+                    ? item.closingQty
+                    : item.closing_qty != null && item.closing_qty !== ""
+                      ? item.closing_qty
+                      : item.closingStock != null && item.closingStock !== ""
+                        ? item.closingStock
+                        : item.closing_stock != null && item.closing_stock !== ""
+                          ? item.closing_stock
+                          : null;
+
+                const perDaySaleRaw =
+                  item.per_day_sale_last_month != null && item.per_day_sale_last_month !== ""
+                    ? item.per_day_sale_last_month
+                    : item.perDaySale != null && item.perDaySale !== "" && item.perDaySale !== "—"
+                      ? item.perDaySale
+                      : item.fix_per_day_avg_sale != null && item.fix_per_day_avg_sale !== ""
+                        ? item.fix_per_day_avg_sale
+                        : item.per_day_avg_sale != null && item.per_day_avg_sale !== ""
+                          ? item.per_day_avg_sale
+                          : item.avgSale != null && item.avgSale !== ""
+                            ? item.avgSale
+                            : item.perDay != null && item.perDay !== ""
+                              ? item.perDay
+                              : null;
+
+                const perDaySaleVal =
+                  perDaySaleRaw != null && !isNaN(Number(perDaySaleRaw))
+                    ? Math.round(Number(perDaySaleRaw) * 10) / 10
+                    : perDaySaleRaw != null && perDaySaleRaw !== ""
+                      ? perDaySaleRaw
+                      : "—";
+
+                const displayClosingQty =
+                  closingQtyRaw != null && !isNaN(Number(closingQtyRaw))
+                    ? Math.round(Number(closingQtyRaw)).toLocaleString("en-IN")
+                    : closingQtyRaw != null && closingQtyRaw !== ""
+                      ? closingQtyRaw
+                      : "—";
                 return (
                 <tr key={item.id || i}>
                   <td className="po-text-center">{i + 1}</td>
@@ -262,8 +301,8 @@ const POItemsTable = ({
                   <td className="po-text-center" style={{ fontWeight: "600", color: "#0f172a" }}>
                     {perDaySaleVal}
                   </td>
-                <td className="po-text-center">
-                  {item.closingQty != null ? item.closingQty : "—"}
+                <td className="po-text-center" style={{ fontWeight: "600", color: "#0f172a" }}>
+                  {displayClosingQty}
                 </td>
                 {/* Order Box & Qty (Read-only System Auto) */}
                 <td className="po-text-center" style={{ color: "#64748b" }}>

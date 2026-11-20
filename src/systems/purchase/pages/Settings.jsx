@@ -562,14 +562,17 @@ const Settings = ({ readOnly = false }) => {
       if (
         rawArea.toLowerCase() === "all areas / direct" ||
         rawArea.toLowerCase() === "all areas" ||
-        rawArea.toLowerCase() === "direct"
+        rawArea.toLowerCase() === "direct" ||
+        rawArea.toUpperCase() === "ALL"
       ) {
-        rawArea = "";
+        rawArea = "ALL";
       }
       if (!rawArea && canonicalDistrictName) {
         const dAreas = getDistrictAreas(canonicalDistrictName);
         if (dAreas.length === 1) {
           rawArea = dAreas[0];
+        } else if (dAreas.length === 0) {
+          rawArea = "ALL";
         }
       }
       return {
@@ -611,7 +614,7 @@ const Settings = ({ readOnly = false }) => {
     setIsCustomParty(false);
     const firstDist = districts.length > 0 ? districts[0].name : "";
     const firstDistAreas = firstDist ? getDistrictAreas(firstDist) : [];
-    const firstArea = firstDistAreas.length === 1 ? firstDistAreas[0] : "";
+    const firstArea = firstDistAreas.length === 1 ? firstDistAreas[0] : "ALL";
     setVendorFormData({
       party_name: allAvailableParties.length > 0 ? allAvailableParties[0] : "",
       address: "",
@@ -631,7 +634,7 @@ const Settings = ({ readOnly = false }) => {
   const handleVendorAddDistrictContact = () => {
     const currentContacts = vendorFormData.district_contacts || [];
 
-    // Find the first district that has at least one unassigned area
+    // Find the first district that has at least one unassigned area and is NOT fully covered by ALL
     const availableDistrict = districts.find((d) => {
       const dAreas = getDistrictAreas(d);
       const rowsWithD = currentContacts.filter(
@@ -639,6 +642,18 @@ const Settings = ({ readOnly = false }) => {
           (item.district || "").trim().toLowerCase() ===
           (d.name || "").trim().toLowerCase(),
       );
+      const hasAll = rowsWithD.some(
+        (item) => (item.area || "").trim().toUpperCase() === "ALL",
+      );
+      if (hasAll) return false;
+
+      const hasSpecific = rowsWithD.some(
+        (item) =>
+          (item.area || "").trim() !== "" &&
+          (item.area || "").trim().toUpperCase() !== "ALL",
+      );
+      if (!hasSpecific && rowsWithD.length === 0) return true;
+
       const takenAreas = rowsWithD
         .map((item) => (item.area || "").trim().toLowerCase())
         .filter(Boolean);
@@ -649,22 +664,53 @@ const Settings = ({ readOnly = false }) => {
       ? availableDistrict.name
       : districts[0]?.name || "";
 
-    let defaultArea = "";
+    let defaultArea = "ALL";
     if (availableDistrict) {
-      const dAreas = getDistrictAreas(availableDistrict);
       const rowsWithD = currentContacts.filter(
         (item) =>
           (item.district || "").trim().toLowerCase() ===
           (availableDistrict.name || "").trim().toLowerCase(),
       );
-      const takenAreas = rowsWithD
-        .map((item) => (item.area || "").trim().toLowerCase())
-        .filter(Boolean);
-      const nextArea = dAreas.find((a) => !takenAreas.includes(a.toLowerCase()));
-      if (nextArea) defaultArea = nextArea;
+      const hasSpecific = rowsWithD.some(
+        (item) =>
+          (item.area || "").trim() !== "" &&
+          (item.area || "").trim().toUpperCase() !== "ALL",
+      );
+      if (hasSpecific) {
+        const dAreas = getDistrictAreas(availableDistrict);
+        const takenAreas = rowsWithD
+          .map((item) => (item.area || "").trim().toLowerCase())
+          .filter(Boolean);
+        const nextArea = dAreas.find(
+          (a) => !takenAreas.includes(a.toLowerCase()),
+        );
+        defaultArea = nextArea || "";
+      } else {
+        defaultArea = "ALL";
+      }
     } else if (defaultDistrict) {
-      const dAreas = getDistrictAreas(defaultDistrict);
-      if (dAreas.length > 0) defaultArea = dAreas[0];
+      const rowsWithD = currentContacts.filter(
+        (item) =>
+          (item.district || "").trim().toLowerCase() ===
+          (defaultDistrict || "").trim().toLowerCase(),
+      );
+      const hasSpecific = rowsWithD.some(
+        (item) =>
+          (item.area || "").trim() !== "" &&
+          (item.area || "").trim().toUpperCase() !== "ALL",
+      );
+      if (hasSpecific) {
+        const dAreas = getDistrictAreas(defaultDistrict);
+        const takenAreas = rowsWithD
+          .map((item) => (item.area || "").trim().toLowerCase())
+          .filter(Boolean);
+        const nextArea = dAreas.find(
+          (a) => !takenAreas.includes(a.toLowerCase()),
+        );
+        defaultArea = nextArea || "";
+      } else {
+        defaultArea = "ALL";
+      }
     }
 
     setVendorFormData((prev) => ({
@@ -721,22 +767,13 @@ const Settings = ({ readOnly = false }) => {
         !dc.phone ||
         !dc.phone.trim() ||
         !dc.area ||
-        !dc.area.trim() ||
-        dc.area.trim().toLowerCase() === "all areas / direct" ||
-        dc.area.trim().toLowerCase() === "all areas" ||
-        dc.area.trim().toLowerCase() === "direct"
+        !dc.area.trim(),
     );
 
     if (incompleteContact) {
       if (!incompleteContact.district || !incompleteContact.district.trim()) {
         alert("Please select a District for each district contact.");
-      } else if (
-        !incompleteContact.area ||
-        !incompleteContact.area.trim() ||
-        incompleteContact.area.trim().toLowerCase() === "all areas / direct" ||
-        incompleteContact.area.trim().toLowerCase() === "all areas" ||
-        incompleteContact.area.trim().toLowerCase() === "direct"
-      ) {
+      } else if (!incompleteContact.area || !incompleteContact.area.trim()) {
         alert(
           `Please select an Area for District "${incompleteContact.district}". Form cannot be submitted without an assigned Area.`,
         );
@@ -744,6 +781,35 @@ const Settings = ({ readOnly = false }) => {
         alert("Please provide a Contact Number for each district contact.");
       }
       return;
+    }
+
+    // Check for mutual exclusivity: A district cannot have both "ALL" and specific area contacts
+    const districtAreaTypes = {};
+    for (const dc of validDistrictContacts) {
+      const dKey = (dc.district || "").trim().toLowerCase();
+      const isAll = (dc.area || "").trim().toUpperCase() === "ALL";
+      if (!districtAreaTypes[dKey]) {
+        districtAreaTypes[dKey] = {
+          hasAll: false,
+          hasSpecific: false,
+          distName: dc.district,
+        };
+      }
+      if (isAll) {
+        districtAreaTypes[dKey].hasAll = true;
+      } else {
+        districtAreaTypes[dKey].hasSpecific = true;
+      }
+    }
+
+    for (const dKey in districtAreaTypes) {
+      const typeInfo = districtAreaTypes[dKey];
+      if (typeInfo.hasAll && typeInfo.hasSpecific) {
+        alert(
+          `Conflict in District "${typeInfo.distName}": Cannot have both "ALL" and specific area contacts. Please remove either the "ALL" contact or the specific area contacts.`,
+        );
+        return;
+      }
     }
 
     // Check for duplicate (district + area) entries
@@ -1810,35 +1876,101 @@ const Settings = ({ readOnly = false }) => {
                                   const currentMatchedDist = districts.find(
                                     (d) =>
                                       (d.name || "").trim().toLowerCase() ===
-                                      (dc.district || "").trim().toLowerCase()
+                                      (dc.district || "").trim().toLowerCase(),
                                   );
-                                  const canonicalDistrict = currentMatchedDist ? currentMatchedDist.name : (dc.district || "");
-                                  const distAreas = getDistrictAreas(canonicalDistrict);
+                                  const canonicalDistrict = currentMatchedDist
+                                    ? currentMatchedDist.name
+                                    : dc.district || "";
+                                  const distAreas =
+                                    getDistrictAreas(canonicalDistrict);
+
+                                  // Find other rows for this district
+                                  const otherRowsForThisDistrict = (
+                                    vendorFormData.district_contacts || []
+                                  ).filter(
+                                    (item, idx) =>
+                                      idx !== index &&
+                                      (item.district || "")
+                                        .trim()
+                                        .toLowerCase() ===
+                                        canonicalDistrict.trim().toLowerCase(),
+                                  );
+
+                                  const hasSpecificAreaSelected =
+                                    otherRowsForThisDistrict.some(
+                                      (item) =>
+                                        (item.area || "").trim() !== "" &&
+                                        (item.area || "")
+                                          .trim()
+                                          .toUpperCase() !== "ALL",
+                                    );
+
+                                  const hasAllSelectedInOtherRow =
+                                    otherRowsForThisDistrict.some(
+                                      (item) =>
+                                        (item.area || "")
+                                          .trim()
+                                          .toUpperCase() === "ALL",
+                                    );
+
+                                  // Show "ALL" option ONLY IF:
+                                  // 1. Current row itself already has "ALL", OR
+                                  // 2. No other row for this district has a specific area AND no other row has "ALL"
+                                  const canShowAllOption =
+                                    (dc.area || "").trim().toUpperCase() ===
+                                      "ALL" ||
+                                    (!hasSpecificAreaSelected &&
+                                      !hasAllSelectedInOtherRow);
 
                                   // Only show areas that have not been selected by an earlier row (or belong to this row)
-                                  const availableDistAreas = distAreas.filter((aName) => {
-                                    const firstIndexWithArea = (vendorFormData.district_contacts || []).findIndex(
-                                      (item) =>
-                                        (item.district || "").trim().toLowerCase() === (dc.district || "").trim().toLowerCase() &&
-                                        (item.area || "").trim().toLowerCase() === aName.toLowerCase()
-                                    );
-                                    return firstIndexWithArea === -1 || firstIndexWithArea === index;
-                                  });
+                                  const availableDistAreas = distAreas.filter(
+                                    (aName) => {
+                                      const firstIndexWithArea = (
+                                        vendorFormData.district_contacts || []
+                                      ).findIndex(
+                                        (item) =>
+                                          (item.district || "")
+                                            .trim()
+                                            .toLowerCase() ===
+                                            (dc.district || "")
+                                              .trim()
+                                              .toLowerCase() &&
+                                          (item.area || "")
+                                            .trim()
+                                            .toLowerCase() ===
+                                            aName.toLowerCase(),
+                                      );
+                                      return (
+                                        firstIndexWithArea === -1 ||
+                                        firstIndexWithArea === index
+                                      );
+                                    },
+                                  );
 
                                   // Detect if this row is an exact duplicate of an earlier card
-                                  const isDuplicateEntry = (vendorFormData.district_contacts || []).some(
+                                  const isDuplicateEntry = (
+                                    vendorFormData.district_contacts || []
+                                  ).some(
                                     (item, idx) =>
                                       idx < index &&
-                                      (item.district || "").trim().toLowerCase() === (dc.district || "").trim().toLowerCase() &&
-                                      (item.area || "").trim().toLowerCase() === (dc.area || "").trim().toLowerCase() &&
-                                      (dc.area || "").trim() !== ""
+                                      (item.district || "")
+                                        .trim()
+                                        .toLowerCase() ===
+                                        (dc.district || "")
+                                          .trim()
+                                          .toLowerCase() &&
+                                      (item.area || "").trim().toLowerCase() ===
+                                        (dc.area || "").trim().toLowerCase() &&
+                                      (dc.area || "").trim() !== "",
                                   );
 
                                   return (
                                     <div
                                       key={index}
                                       className={`p-3 bg-white rounded-xl border shadow-xs space-y-2.5 relative group transition-all ${
-                                        isDuplicateEntry ? "border-rose-300 bg-rose-50/20" : "border-slate-200 hover:border-slate-300"
+                                        isDuplicateEntry
+                                          ? "border-rose-300 bg-rose-50/20"
+                                          : "border-slate-200 hover:border-slate-300"
                                       }`}
                                     >
                                       <div className="flex justify-between items-center">
@@ -1848,7 +1980,7 @@ const Settings = ({ readOnly = false }) => {
                                           </span>
                                           District Contact{" "}
                                           {dc.district
-                                            ? `(${dc.district}${dc.area ? ` - ${dc.area}` : ""})`
+                                            ? `(${dc.district}${dc.area ? ` - ${dc.area.toUpperCase() === "ALL" ? "ALL" : dc.area}` : ""})`
                                             : ""}
                                         </span>
                                         <button
@@ -1883,14 +2015,58 @@ const Settings = ({ readOnly = false }) => {
                                                 newDist,
                                               );
                                               // Auto-assign first available area for this newly selected district
-                                              const newDistAreas = getDistrictAreas(newDist);
-                                              const otherRowsWithNewD = (vendorFormData.district_contacts || []).filter(
+                                              const newDistAreas =
+                                                getDistrictAreas(newDist);
+                                              const otherRowsWithNewD = (
+                                                vendorFormData.district_contacts ||
+                                                []
+                                              ).filter(
                                                 (item, idx) =>
                                                   idx !== index &&
-                                                  (item.district || "").trim().toLowerCase() === newDist.trim().toLowerCase()
+                                                  (item.district || "")
+                                                    .trim()
+                                                    .toLowerCase() ===
+                                                    newDist.trim().toLowerCase(),
                                               );
-                                              const otherTaken = otherRowsWithNewD.map(item => (item.area || "").trim().toLowerCase());
-                                              const firstAvailable = newDistAreas.find(a => !otherTaken.includes(a.toLowerCase())) || "";
+                                              const otherHasSpecific =
+                                                otherRowsWithNewD.some(
+                                                  (item) =>
+                                                    (item.area || "").trim() !==
+                                                      "" &&
+                                                    (item.area || "")
+                                                      .trim()
+                                                      .toUpperCase() !== "ALL",
+                                                );
+                                              const otherHasAll =
+                                                otherRowsWithNewD.some(
+                                                  (item) =>
+                                                    (item.area || "")
+                                                      .trim()
+                                                      .toUpperCase() === "ALL",
+                                                );
+                                              const otherTaken =
+                                                otherRowsWithNewD.map((item) =>
+                                                  (
+                                                    item.area || ""
+                                                  ).trim().toLowerCase(),
+                                                );
+
+                                              let firstAvailable = "";
+                                              if (
+                                                !otherHasSpecific &&
+                                                !otherHasAll
+                                              ) {
+                                                firstAvailable = "ALL";
+                                              } else if (!otherHasAll) {
+                                                firstAvailable =
+                                                  newDistAreas.find(
+                                                    (a) =>
+                                                      !otherTaken.includes(
+                                                        a.toLowerCase(),
+                                                      ),
+                                                  ) || "";
+                                              }
+
                                               handleVendorUpdateDistrictContact(
                                                 index,
                                                 "area",
@@ -1906,26 +2082,70 @@ const Settings = ({ readOnly = false }) => {
                                             {canonicalDistrict &&
                                               !districts.some(
                                                 (d) =>
-                                                  (d.name || "").trim().toLowerCase() ===
-                                                  canonicalDistrict.trim().toLowerCase(),
+                                                  (d.name || "")
+                                                    .trim()
+                                                    .toLowerCase() ===
+                                                  canonicalDistrict
+                                                    .trim()
+                                                    .toLowerCase(),
                                               ) && (
-                                                <option value={canonicalDistrict}>
+                                                <option
+                                                  value={canonicalDistrict}
+                                                >
                                                   {canonicalDistrict}
                                                 </option>
                                               )}
                                             {districts.map((d) => {
-                                              const dAreas = getDistrictAreas(d);
-                                              const otherRowsWithD = (vendorFormData.district_contacts || []).filter(
+                                              const dAreas =
+                                                getDistrictAreas(d);
+                                              const otherRowsWithD = (
+                                                vendorFormData.district_contacts ||
+                                                []
+                                              ).filter(
                                                 (item, idx) =>
                                                   idx !== index &&
-                                                  (item.district || "").trim().toLowerCase() === (d.name || "").trim().toLowerCase()
+                                                  (item.district || "")
+                                                    .trim()
+                                                    .toLowerCase() ===
+                                                    (d.name || "")
+                                                      .trim()
+                                                      .toLowerCase(),
                                               );
-                                              const otherTakenAreas = otherRowsWithD
-                                                .map((item) => (item.area || "").trim().toLowerCase())
-                                                .filter(Boolean);
-                                              const isCurrentDist = canonicalDistrict.trim().toLowerCase() === (d.name || "").trim().toLowerCase();
-                                              const hasRemainingAreas = dAreas.length > 0 && dAreas.some((a) => !otherTakenAreas.includes(a.toLowerCase()));
-                                              const isExhausted = !isCurrentDist && (dAreas.length > 0 ? !hasRemainingAreas : false);
+                                              const otherHasAll =
+                                                otherRowsWithD.some(
+                                                  (item) =>
+                                                    (item.area || "")
+                                                      .trim()
+                                                      .toUpperCase() === "ALL",
+                                                );
+                                              const otherTakenAreas =
+                                                otherRowsWithD
+                                                  .map((item) =>
+                                                    (
+                                                      item.area || ""
+                                                    ).trim().toLowerCase(),
+                                                  )
+                                                  .filter(Boolean);
+                                              const isCurrentDist =
+                                                canonicalDistrict
+                                                  .trim()
+                                                  .toLowerCase() ===
+                                                (d.name || "")
+                                                  .trim()
+                                                  .toLowerCase();
+                                              const hasRemainingAreas =
+                                                !otherHasAll &&
+                                                (dAreas.length === 0 ||
+                                                  dAreas.some(
+                                                    (a) =>
+                                                      !otherTakenAreas.includes(
+                                                        a.toLowerCase(),
+                                                      ),
+                                                  ));
+                                              const isExhausted =
+                                                !isCurrentDist &&
+                                                (otherHasAll ||
+                                                  !hasRemainingAreas);
 
                                               return (
                                                 <option
@@ -1933,7 +2153,12 @@ const Settings = ({ readOnly = false }) => {
                                                   value={d.name}
                                                   disabled={isExhausted}
                                                 >
-                                                  {d.name} {isExhausted ? "(All areas assigned)" : ""}
+                                                  {d.name}{" "}
+                                                  {otherHasAll
+                                                    ? "(Covered by ALL)"
+                                                    : isExhausted
+                                                      ? "(All areas assigned)"
+                                                      : ""}
                                                 </option>
                                               );
                                             })}
@@ -1955,37 +2180,47 @@ const Settings = ({ readOnly = false }) => {
                                                 e.target.value,
                                               )
                                             }
-                                            disabled={isVendorSubmitting || !dc.district}
+                                            disabled={
+                                              isVendorSubmitting || !dc.district
+                                            }
                                             className={`w-full px-2.5 py-1.5 border rounded-lg text-xs bg-white text-slate-900 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium cursor-pointer disabled:bg-slate-100 disabled:text-slate-400 ${
-                                              !dc.area ? "border-amber-300 bg-amber-50/20" : "border-slate-200"
+                                              !dc.area
+                                                ? "border-amber-300 bg-amber-50/20"
+                                                : "border-slate-200"
                                             }`}
                                           >
                                             {!dc.district ? (
                                               <option value="">
                                                 Select District first
                                               </option>
-                                            ) : distAreas.length === 0 ? (
-                                              <option value="" disabled>
-                                                No areas configured for this district
-                                              </option>
                                             ) : (
                                               <>
                                                 <option value="">
                                                   Select Area *
                                                 </option>
-                                                {availableDistAreas.map((aName) => (
-                                                  <option
-                                                    key={aName}
-                                                    value={aName}
-                                                  >
-                                                    {aName}
-                                                  </option>
-                                                ))}
-                                                {availableDistAreas.length === 0 && (
-                                                  <option value="" disabled>
-                                                    All areas for this district assigned
+                                                {canShowAllOption && (
+                                                  <option value="ALL">
+                                                    ALL (All Areas)
                                                   </option>
                                                 )}
+                                                {availableDistAreas.map(
+                                                  (aName) => (
+                                                    <option
+                                                      key={aName}
+                                                      value={aName}
+                                                    >
+                                                      {aName}
+                                                    </option>
+                                                  ),
+                                                )}
+                                                {availableDistAreas.length ===
+                                                  0 &&
+                                                  !canShowAllOption && (
+                                                    <option value="" disabled>
+                                                      All areas for this
+                                                      district assigned
+                                                    </option>
+                                                  )}
                                               </>
                                             )}
                                           </select>
@@ -4038,7 +4273,10 @@ const Settings = ({ readOnly = false }) => {
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="inline-flex items-center gap-1.5 px-2 py-0.5 text-[11px] font-bold rounded-md bg-indigo-50 text-indigo-700 border border-indigo-100">
                     <span className="w-1.5 h-1.5 rounded-full bg-indigo-500"></span>
-                    {item.area || `${item.district || hoverDistrictPreview.district} (Direct / All Areas)`}
+                    {item.area?.toUpperCase() === "ALL"
+                      ? `${item.district || hoverDistrictPreview.district} (All Areas)`
+                      : item.area ||
+                        `${item.district || hoverDistrictPreview.district} (Direct / All Areas)`}
                   </span>
                   {item.name && (
                     <span className="text-[11px] font-semibold text-slate-700 flex items-center gap-1 truncate max-w-[140px]" title={item.name}>
