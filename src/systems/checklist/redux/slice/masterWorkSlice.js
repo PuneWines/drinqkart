@@ -1,5 +1,5 @@
 import { createAsyncThunk, createSlice } from "@reduxjs/toolkit";
-import { fetchMasterWorksApi, updateMasterWorkApi, fetchMasterWorkShopsApi } from "../api/masterWorkApi";
+import { fetchMasterWorksApi, updateMasterWorkApi, fetchMasterWorkShopsApi, deleteMasterWorkApi } from "../api/masterWorkApi";
 
 export const fetchMasterWorks = createAsyncThunk("masterWork/fetch", async (_, { rejectWithValue }) => {
   try {
@@ -13,6 +13,14 @@ export const fetchMasterWorks = createAsyncThunk("masterWork/fetch", async (_, {
 export const updateMasterWork = createAsyncThunk("masterWork/update", async (task, { rejectWithValue }) => {
   try {
     return await updateMasterWorkApi(task);
+  } catch (e) {
+    return rejectWithValue(e.message);
+  }
+});
+
+export const deleteMasterWork = createAsyncThunk("masterWork/delete", async (id, { rejectWithValue }) => {
+  try {
+    return await deleteMasterWorkApi(id);
   } catch (e) {
     return rejectWithValue(e.message);
   }
@@ -39,6 +47,9 @@ const masterWorkSlice = createSlice({
       })
       .addCase(updateMasterWork.fulfilled, (s, a) => {
         s.items = s.items.map((t) => (t.id === a.payload.id ? { ...t, ...a.payload, shop_name: a.payload.shop_name ?? t.shop_name } : t));
+      })
+      .addCase(deleteMasterWork.fulfilled, (s, a) => {
+        s.items = s.items.filter((t) => t.id !== a.payload.id);
       });
   },
 });

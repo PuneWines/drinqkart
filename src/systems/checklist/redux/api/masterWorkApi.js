@@ -22,6 +22,18 @@ const fetchAll = async (buildQuery) => {
 
 const STATUS_RANK = { LOCKED: 1, GENERATED: 2, ACTIVE: 3, AVAILABLE: 4, UNASSIGNED: 5 };
 
+export const getTimePart = (value) => {
+  if (!value) return "";
+  const str = String(value).trim();
+  if (str.includes("T")) return str.split("T")[1]?.substring(0, 5) || "";
+  if (str.includes(" ")) return str.split(" ")[1]?.substring(0, 5) || "";
+  if (/^\d{1,2}:\d{2}/.test(str)) {
+    const [h, m] = str.split(":");
+    return `${h.padStart(2, "0")}:${m.substring(0, 2)}`;
+  }
+  return "";
+};
+
 // Loads ALL master work tasks once, each with a status derived from its assignments:
 // GENERATED / LOCKED / ACTIVE / AVAILABLE (expired or swept) / UNASSIGNED (no assignment).
 // Filtering and paging are done in the browser, so filter changes are instant.
@@ -60,11 +72,20 @@ export const fetchMasterWorksApi = async () => {
       const status = statuses.length
         ? [...statuses].sort((x, y) => (STATUS_RANK[x] || 9) - (STATUS_RANK[y] || 9))[0]
         : "UNASSIGNED";
+
+      const primaryAsgn = list[0];
+      const rawStart = m.start_time || primaryAsgn?.start_datetime;
+      const rawEnd = m.end_time || primaryAsgn?.end_datetime;
+      const startTime = getTimePart(rawStart);
+      const endTime = getTimePart(rawEnd);
+
       return {
         ...m,
         shop_name: m.shop?.shop_name || "",
         assignment_count: list.length,
         status,
+        start_time: startTime || null,
+        end_time: endTime || null,
       };
     });
 };
@@ -81,10 +102,23 @@ export const fetchMasterWorkShopsApi = async () => {
 };
 
 // Update master fields, then sync ONLY unsubmitted, not-yet-expired tasks dated today or later
-export const updateMasterWorkApi = async ({ id, task_name, department, shop_id, estimated_minutes, proof_required, is_active }) => {
+export const updateMasterWorkApi = async ({
+  id,
+  task_name,
+  department,
+  shop_id,
+  estimated_minutes,
+  proof_required,
+  is_active,
+  start_time,
+  end_time,
+}) => {
   const minutes = parseInt(estimated_minutes, 10);
   if (!task_name || !task_name.trim()) throw new Error("Task name is required");
   if (Number.isNaN(minutes) || minutes < 0) throw new Error("Duration must be a non-negative number of minutes");
+
+  const cleanStartTime = start_time ? start_time.trim().substring(0, 5) : (start_time === "" ? null : undefined);
+  const cleanEndTime = end_time ? end_time.trim().substring(0, 5) : (end_time === "" ? null : undefined);
 
   const payload = {
     task_name: task_name.trim(),
@@ -94,9 +128,51 @@ export const updateMasterWorkApi = async ({ id, task_name, department, shop_id, 
     proof_required: !!proof_required,
     is_active: !!is_active,
   };
+  if (cleanStartTime !== undefined) payload.start_time = cleanStartTime || null;
+  if (cleanEndTime !== undefined) payload.end_time = cleanEndTime || null;
 
-  const { error } = await supabase.from("master_work_tasks").update(payload).eq("id", id);
-  if (error) throw error;
+  let { error } = await supabase.from("master_work_tasks").update(payload).eq("id", id);
+  if (error && (error.message?.includes("start_time") || error.message?.includes("end_time") || error.code === "42703")) {
+    delete payload.start_time;
+    delete payload.end_time;
+    const retry = await supabase.from("master_work_tasks").update(payload).eq("id", id);
+    if (retry.error) throw retry.error;
+  } else if (error) {
+    throw error;
+  }
+
+  // Universally update start & end time across task_assignments for this master task
+  if (cleanStartTime !== undefined || cleanEndTime !== undefined) {
+    const { data: asgns } = await supabase
+      .from("task_assignments")
+      .select("id, start_datetime, end_datetime")
+      .eq("task_id", id);
+
+    if (asgns && asgns.length > 0) {
+      for (const asgn of asgns) {
+        const asgnUpdate = {};
+        if (cleanStartTime !== undefined) {
+          const startDatePart = asgn.start_datetime ? (asgn.start_datetime.split("T")[0] || "2000-01-01") : "2000-01-01";
+          asgnUpdate.start_datetime = cleanStartTime ? `${startDatePart}T${cleanStartTime}:00` : null;
+        }
+        if (cleanEndTime !== undefined) {
+          const endDatePart = asgn.end_datetime ? (asgn.end_datetime.split("T")[0] || "2000-01-01") : "2000-01-01";
+          asgnUpdate.end_datetime = cleanEndTime ? `${endDatePart}T${cleanEndTime}:00` : null;
+        }
+        if (Object.keys(asgnUpdate).length > 0) {
+          await supabase.from("task_assignments").update(asgnUpdate).eq("id", asgn.id);
+        }
+      }
+    } else if (cleanStartTime && cleanEndTime) {
+      await supabase.from("task_assignments").insert([{
+        task_id: id,
+        start_datetime: `2000-01-01T${cleanStartTime}:00`,
+        end_datetime: `2000-01-01T${cleanEndTime}:00`,
+        status: "ACTIVE",
+        is_active: true,
+      }]);
+    }
+  }
 
   let shopName = null;
   if (payload.shop_id) {
@@ -142,9 +218,55 @@ export const updateMasterWorkApi = async ({ id, task_name, department, shop_id, 
       duration: payload.estimated_minutes,
     };
     if (shopName) syncPayload.shop_name = shopName;
+    if (cleanStartTime !== undefined) syncPayload.start_time = cleanStartTime ? `${cleanStartTime}:00` : null;
+    if (cleanEndTime !== undefined) syncPayload.end_time = cleanEndTime ? `${cleanEndTime}:00` : null;
     const { error: syncErr } = await supabase.from("work_task_new").update(syncPayload).in("id", syncIds);
     if (syncErr) throw syncErr;
   }
 
-  return { id, ...payload, shop_name: shopName, synced: syncIds.length };
+  return {
+    id,
+    ...payload,
+    start_time: cleanStartTime || null,
+    end_time: cleanEndTime || null,
+    shop_name: shopName,
+    synced: syncIds.length,
+  };
+};
+
+// Delete master work task, clean unsubmitted generated tasks & linked assignments
+export const deleteMasterWorkApi = async (id) => {
+  if (!id) throw new Error("Task ID is required");
+
+  // 1. Delete unsubmitted future/pending tasks for this master task in work_task_new
+  await supabase
+    .from("work_task_new")
+    .delete()
+    .eq("task_id", id)
+    .is("submission_date", null);
+
+  // 2. Delete task_assignments linked to this master task
+  await supabase
+    .from("task_assignments")
+    .delete()
+    .eq("task_id", id);
+
+  // 3. Delete master_work_tasks row
+  const { error } = await supabase
+    .from("master_work_tasks")
+    .delete()
+    .eq("id", id);
+
+  if (error) {
+    // If foreign key constraint blocks hard delete (e.g. historical completed work_task_new records exist),
+    // safely soft delete by setting is_active = false
+    const { error: softErr } = await supabase
+      .from("master_work_tasks")
+      .update({ is_active: false })
+      .eq("id", id);
+    if (softErr) throw softErr;
+    return { id, soft: true };
+  }
+
+  return { id, soft: false };
 };

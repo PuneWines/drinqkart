@@ -24,11 +24,13 @@ import {
   RefreshCw,
   ArrowUpDown,
   Filter,
+  Trash2,
 } from "lucide-react";
 import AdminLayout from "../components/layout/AdminLayout";
 import { useMagicToast } from "../context/MagicToastContext";
+import { showConfirm } from "../../../context/DialogContext";
 import { getPagePermission, isUserSuperadmin } from "../../../utils/permissionUtils";
-import { fetchMasterWorks, updateMasterWork } from "../redux/slice/masterWorkSlice";
+import { fetchMasterWorks, updateMasterWork, deleteMasterWork } from "../redux/slice/masterWorkSlice";
 
 const PAGE_SIZE = 50;
 
@@ -84,6 +86,7 @@ export default function MasterWork() {
 
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [deletingId, setDeletingId] = useState(null);
 
   useEffect(() => {
     if (!canView) {
@@ -153,6 +156,10 @@ export default function MasterWork() {
       let aVal = a[sortBy];
       let bVal = b[sortBy];
 
+      if (aVal == null && bVal == null) return 0;
+      if (aVal == null) return 1;
+      if (bVal == null) return -1;
+
       if (typeof aVal === "string") {
         aVal = aVal.toLowerCase();
         bVal = (bVal || "").toLowerCase();
@@ -207,6 +214,8 @@ export default function MasterWork() {
       department: task.department || "",
       shop_id: task.shop_id || "",
       estimated_minutes: task.estimated_minutes ?? 0,
+      start_time: task.start_time || "",
+      end_time: task.end_time || "",
       proof_required: !!task.proof_required,
       is_active: task.is_active !== false,
     });
@@ -224,6 +233,31 @@ export default function MasterWork() {
       setEditing(null);
     } else {
       showToast(res.payload || "Failed to update master work task", "error");
+    }
+  };
+
+  const handleDelete = async (task) => {
+    if (!canModify) return;
+    const ok = await showConfirm({
+      title: "Delete Master Work Task?",
+      message: `Are you sure you want to permanently delete "${task.task_name}" (ID #${task.id})? This will also remove all linked assignments and unsubmitted scheduled tasks. This action cannot be undone.`,
+      confirmText: "Delete Task",
+      cancelText: "Cancel",
+      type: "danger",
+    });
+    if (!ok) return;
+
+    setDeletingId(task.id);
+    const res = await dispatch(deleteMasterWork(task.id));
+    setDeletingId(null);
+
+    if (deleteMasterWork.fulfilled.match(res)) {
+      showToast(`Master work task #${task.id} deleted successfully`, "success");
+      if (editing && editing.id === task.id) {
+        setEditing(null);
+      }
+    } else {
+      showToast(res.payload || "Failed to delete master work task", "error");
     }
   };
 
@@ -509,10 +543,10 @@ export default function MasterWork() {
         {/* Master Work Table - Pure Horizontal Scroll, no trapped vertical scroll div */}
         <div className="bg-white rounded-xl overflow-hidden border border-slate-200/80 shadow-2xs">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[1050px] text-left text-xs whitespace-nowrap border-collapse">
+            <table className="w-full min-w-[1250px] text-left text-xs whitespace-nowrap border-collapse">
               <thead className="bg-slate-50/95 backdrop-blur-xs text-slate-600 text-[11px] font-bold tracking-wider uppercase border-b border-slate-200 shadow-2xs select-none">
                 <tr>
-                  <th className="px-3.5 py-3 text-left w-[85px]">Actions</th>
+                  <th className="px-3.5 py-3 text-left w-[130px]">Actions</th>
                   <th
                     onClick={() => handleSort("id")}
                     className="px-3 py-3 text-left w-[80px] cursor-pointer hover:text-purple-700 transition-colors"
@@ -551,11 +585,29 @@ export default function MasterWork() {
                   </th>
                   <th
                     onClick={() => handleSort("estimated_minutes")}
-                    className="px-3 py-3 text-left w-[110px] cursor-pointer hover:text-purple-700 transition-colors"
+                    className="px-3 py-3 text-left w-[100px] cursor-pointer hover:text-purple-700 transition-colors"
                   >
                     <div className="inline-flex items-center gap-1">
                       <span>Duration</span>
                       <ArrowUpDown size={11} className={sortBy === "estimated_minutes" ? "text-purple-600" : "text-slate-400"} />
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleSort("start_time")}
+                    className="px-3 py-3 text-left w-[105px] cursor-pointer hover:text-purple-700 transition-colors"
+                  >
+                    <div className="inline-flex items-center gap-1">
+                      <span>Start Time</span>
+                      <ArrowUpDown size={11} className={sortBy === "start_time" ? "text-purple-600" : "text-slate-400"} />
+                    </div>
+                  </th>
+                  <th
+                    onClick={() => handleSort("end_time")}
+                    className="px-3 py-3 text-left w-[105px] cursor-pointer hover:text-purple-700 transition-colors"
+                  >
+                    <div className="inline-flex items-center gap-1">
+                      <span>End Time</span>
+                      <ArrowUpDown size={11} className={sortBy === "end_time" ? "text-purple-600" : "text-slate-400"} />
                     </div>
                   </th>
                   <th className="px-3 py-3 text-left w-[100px]">Photo Proof</th>
@@ -575,7 +627,7 @@ export default function MasterWork() {
               <tbody className="divide-y divide-slate-100">
                 {loading && items.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="text-center py-20">
+                    <td colSpan={12} className="text-center py-20">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <Loader2 className="w-8 h-8 text-purple-600 animate-spin" />
                         <span className="text-xs font-semibold text-slate-500">Loading master work tasks...</span>
@@ -584,7 +636,7 @@ export default function MasterWork() {
                   </tr>
                 ) : rows.length === 0 ? (
                   <tr>
-                    <td colSpan={10} className="text-center py-16">
+                    <td colSpan={12} className="text-center py-16">
                       <div className="flex flex-col items-center justify-center gap-2 text-slate-400">
                         <Filter className="w-9 h-9 stroke-[1.5] text-slate-300" />
                         <span className="text-sm font-semibold text-slate-700">No master work tasks match your filter</span>
@@ -614,14 +666,28 @@ export default function MasterWork() {
                         {/* Actions */}
                         <td className="px-3.5 py-2.5">
                           {canModify ? (
-                            <button
-                              onClick={() => openEdit(t)}
-                              className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200/70 transition-colors cursor-pointer shadow-2xs"
-                              title="Edit master work parameters"
-                            >
-                              <Edit size={12} />
-                              <span>Edit</span>
-                            </button>
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                onClick={() => openEdit(t)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold text-purple-700 bg-purple-50 hover:bg-purple-100 rounded-lg border border-purple-200/70 transition-colors cursor-pointer shadow-2xs"
+                                title="Edit master work parameters"
+                              >
+                                <Edit size={12} />
+                                <span>Edit</span>
+                              </button>
+                              <button
+                                onClick={() => handleDelete(t)}
+                                disabled={deletingId === t.id}
+                                className="inline-flex items-center justify-center p-1.5 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200/70 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
+                                title="Delete master work task"
+                              >
+                                {deletingId === t.id ? (
+                                  <Loader2 size={12} className="animate-spin text-rose-600" />
+                                ) : (
+                                  <Trash2 size={12} />
+                                )}
+                              </button>
+                            </div>
                           ) : (
                             <span className="text-slate-300 text-xs">—</span>
                           )}
@@ -665,6 +731,30 @@ export default function MasterWork() {
                             <Clock size={11} className="text-slate-400" />
                             <span>{t.estimated_minutes ?? 0}m</span>
                           </div>
+                        </td>
+
+                        {/* Start Time */}
+                        <td className="px-3 py-2.5">
+                          {t.start_time ? (
+                            <div className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-700 bg-slate-50 px-2 py-0.5 rounded border border-slate-200/60">
+                              <Clock size={11} className="text-purple-500" />
+                              <span>{t.start_time}</span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 text-xs">—</span>
+                          )}
+                        </td>
+
+                        {/* End Time */}
+                        <td className="px-3 py-2.5">
+                          {t.end_time ? (
+                            <div className="inline-flex items-center gap-1 font-mono text-xs font-semibold text-slate-700 bg-slate-50 px-2 py-0.5 rounded border border-slate-200/60">
+                              <Clock size={11} className="text-indigo-500" />
+                              <span>{t.end_time}</span>
+                            </div>
+                          ) : (
+                            <span className="text-slate-400 text-xs">—</span>
+                          )}
                         </td>
 
                         {/* Proof */}
@@ -897,6 +987,37 @@ export default function MasterWork() {
                 </div>
               </div>
 
+              {/* Universal Start & End Times */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
+                    <Clock size={12} className="text-purple-600" />
+                    <span>Start Time</span>
+                  </label>
+                  <input
+                    type="time"
+                    value={editing.start_time || ""}
+                    onChange={(e) => setField("start_time", e.target.value)}
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all"
+                  />
+                  <p className="text-[10px] text-slate-400">Universal start time for task instances</p>
+                </div>
+
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-bold text-slate-700 uppercase tracking-wider flex items-center gap-1">
+                    <Clock size={12} className="text-indigo-600" />
+                    <span>End Time</span>
+                  </label>
+                  <input
+                    type="time"
+                    value={editing.end_time || ""}
+                    onChange={(e) => setField("end_time", e.target.value)}
+                    className="w-full px-3.5 py-2 text-xs sm:text-sm bg-white border border-slate-200 rounded-lg text-slate-800 font-mono focus:outline-none focus:ring-2 focus:ring-purple-500/20 focus:border-purple-500 transition-all"
+                  />
+                  <p className="text-[10px] text-slate-400">Universal end time deadline for task instances</p>
+                </div>
+              </div>
+
               {/* Toggles: Proof Required & Active Master */}
               <div className="space-y-2.5 pt-1">
                 {/* Proof Required Card */}
@@ -946,38 +1067,57 @@ export default function MasterWork() {
               <div className="p-3 bg-purple-50/60 rounded-xl border border-purple-200/70 text-[11px] text-purple-800 leading-relaxed flex items-start gap-2">
                 <AlertCircle size={14} className="text-purple-600 shrink-0 mt-0.5" />
                 <span>
-                  <b>Automatic Task Sync:</b> Saving changes updates this master template and recalculates duration, proof requirements, and names for all pending (unsubmitted and unexpired) tasks dated today and later.
+                  <b>Universal Sync:</b> Saving changes updates this master template, applies start and end times to all assignments, and updates duration, timings, proof requirements, and task names for all pending (unsubmitted and unexpired) tasks dated today and later.
                 </span>
               </div>
             </div>
 
             {/* Modal Footer */}
-            <div className="p-4 sm:p-5 border-t border-slate-100 flex items-center justify-end gap-2.5 bg-slate-50/50">
+            <div className="p-4 sm:p-5 border-t border-slate-100 flex items-center justify-between gap-2.5 bg-slate-50/50">
               <button
                 type="button"
-                onClick={() => setEditing(null)}
-                className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer shadow-2xs"
+                onClick={() => {
+                  const taskToDelete = items.find((t) => t.id === editing.id) || editing;
+                  handleDelete(taskToDelete);
+                }}
+                disabled={deletingId === editing.id || saving}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-xs font-semibold text-rose-600 hover:text-rose-700 bg-rose-50 hover:bg-rose-100 rounded-lg border border-rose-200 transition-colors cursor-pointer shadow-2xs disabled:opacity-50"
               >
-                Cancel
-              </button>
-              <button
-                type="button"
-                onClick={handleSave}
-                disabled={saving || !editing.task_name.trim()}
-                className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-sm shadow-purple-600/20 transition-all cursor-pointer"
-              >
-                {saving ? (
-                  <>
-                    <Loader2 size={14} className="animate-spin" />
-                    <span>Saving changes...</span>
-                  </>
+                {deletingId === editing.id ? (
+                  <Loader2 size={13} className="animate-spin text-rose-600" />
                 ) : (
-                  <>
-                    <Save size={14} />
-                    <span>Update Master Task</span>
-                  </>
+                  <Trash2 size={13} />
                 )}
+                <span>Delete Task</span>
               </button>
+
+              <div className="flex items-center gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setEditing(null)}
+                  className="px-4 py-2 text-xs font-semibold text-slate-600 hover:text-slate-800 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 transition-colors cursor-pointer shadow-2xs"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={saving || !editing.task_name.trim()}
+                  className="inline-flex items-center gap-2 px-5 py-2 text-xs font-bold text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50 disabled:cursor-not-allowed rounded-lg shadow-sm shadow-purple-600/20 transition-all cursor-pointer"
+                >
+                  {saving ? (
+                    <>
+                      <Loader2 size={14} className="animate-spin" />
+                      <span>Saving changes...</span>
+                    </>
+                  ) : (
+                    <>
+                      <Save size={14} />
+                      <span>Update Master Task</span>
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
           </div>
         </div>
