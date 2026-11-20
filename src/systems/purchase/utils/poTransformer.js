@@ -90,16 +90,26 @@ export const transformActivePartyItems = (filteredApprovedItems, activeParty) =>
 };
 
 export const calculateTotals = (items) => {
-  const totalBoxes = items
-    .filter(r => (r.qtyType || ((parseFloat(r.poBox || 0) > 0 && parseFloat(r.poBox || 0) % 1 === 0) ? "Box" : "Bottles")) === "Box")
-    .reduce((s, r) => s + (parseFloat(r.poBox) || 0), 0);
+  const totalBoxes = (items || []).reduce((s, r) => {
+    const boxVal = parseFloat(
+      r.poBox !== undefined && r.poBox !== null && r.poBox !== ""
+        ? r.poBox
+        : (r.hasApprovedInDb ? r.approvedBox : r.orderBox)
+    ) || 0;
+    return s + boxVal;
+  }, 0);
 
-  const totalBottles = items
-    .filter(r => (r.qtyType || ((parseFloat(r.poBox || 0) > 0 && parseFloat(r.poBox || 0) % 1 === 0) ? "Box" : "Bottles")) === "Bottles")
-    .reduce((s, r) => s + (parseFloat(r.poQty) || 0), 0);
+  const totalBottles = (items || []).reduce((s, r) => {
+    const qtyVal = parseFloat(
+      r.poQty !== undefined && r.poQty !== null && r.poQty !== ""
+        ? r.poQty
+        : (r.hasApprovedInDb ? r.approvedQty : r.orderQty)
+    ) || 0;
+    return s + qtyVal;
+  }, 0);
 
-  const displayTotalBoxes = Math.round(totalBoxes).toString();
-  const displayTotalBottles = Math.ceil(totalBottles).toLocaleString("en-IN");
+  const displayTotalBoxes = totalBoxes % 1 === 0 ? Math.round(totalBoxes).toString() : parseFloat(totalBoxes.toFixed(2)).toString();
+  const displayTotalBottles = Math.round(totalBottles).toLocaleString("en-IN");
 
   return {
     totalBoxes,

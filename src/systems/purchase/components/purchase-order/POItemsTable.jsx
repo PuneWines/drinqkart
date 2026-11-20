@@ -73,19 +73,24 @@ const POItemsTable = ({
   }, [items, currentSortBy, currentSortDir]);
 
   const totalPoBoxes = orderQtyRows.reduce((s, r) => {
-    const boxVal = parseFloat(r.poBox !== undefined && r.poBox !== null ? r.poBox : (r.approvedBox ?? r.orderBox)) || 0;
-    const type = r.qtyType || ((boxVal > 0 && boxVal % 1 === 0) ? "Box" : "Bottles");
-    return type === "Box" ? s + boxVal : s;
+    const boxVal = parseFloat(
+      r.poBox !== undefined && r.poBox !== null && r.poBox !== ""
+        ? r.poBox
+        : (r.hasApprovedInDb ? r.approvedBox : r.orderBox)
+    ) || 0;
+    return s + boxVal;
   }, 0);
 
   const totalPoBottles = orderQtyRows.reduce((s, r) => {
-    const boxVal = parseFloat(r.poBox !== undefined && r.poBox !== null ? r.poBox : (r.approvedBox ?? r.orderBox)) || 0;
-    const qtyVal = parseFloat(r.poQty !== undefined && r.poQty !== null ? r.poQty : (r.approvedQty ?? r.orderQty)) || 0;
-    const type = r.qtyType || ((boxVal > 0 && boxVal % 1 === 0) ? "Box" : "Bottles");
-    return type === "Bottles" ? s + qtyVal : s;
+    const qtyVal = parseFloat(
+      r.poQty !== undefined && r.poQty !== null && r.poQty !== ""
+        ? r.poQty
+        : (r.hasApprovedInDb ? r.approvedQty : r.orderQty)
+    ) || 0;
+    return s + qtyVal;
   }, 0);
 
-  const displayTotalBoxes = Math.round(totalPoBoxes).toLocaleString("en-IN");
+  const displayTotalBoxes = totalPoBoxes % 1 === 0 ? Math.round(totalPoBoxes).toString() : parseFloat(totalPoBoxes.toFixed(2)).toString();
   const displayTotalBottles = Math.round(totalPoBottles).toLocaleString("en-IN");
 
   return (
