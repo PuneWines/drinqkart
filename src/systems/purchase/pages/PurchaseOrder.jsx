@@ -499,13 +499,27 @@ const PurchaseOrder = () => {
   ]);
 
   const handleAddExcludedItems = (newItems) => {
+    if (!newItems || newItems.length === 0) return;
+
+    // Unblock any items that were previously marked as removed or held
+    setRemovedItemIds((prev) => {
+      const next = new Set(prev);
+      newItems.forEach((i) => next.delete(i.id));
+      return next;
+    });
+    setHeldItemIds((prev) => {
+      const next = new Set(prev);
+      newItems.forEach((i) => next.delete(i.id));
+      return next;
+    });
+
     setAddedExcludedItems((prev) => {
       const existingIds = new Set(prev.map((i) => i.id));
       const toAdd = newItems.filter((i) => !existingIds.has(i.id));
       return [...prev, ...toAdd];
     });
     addToast(
-      `Added ${newItems.length} excluded item(s) to Purchase Order.`,
+      `Added ${newItems.length} item(s) to Purchase Order.`,
       "info",
     );
   };

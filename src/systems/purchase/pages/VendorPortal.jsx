@@ -13,6 +13,7 @@ import {
 import html2pdf from "html2pdf.js";
 import useCompanyStore from "../store/useCompanyStore";
 import { isTransporterSkippedForOrder } from "../utils/poHelpers";
+import { parsePartyAndCompany } from "../utils/poTransformer";
 import { showConfirm, showPrompt } from "../../../context/DialogContext";
 import "../styles/PurchaseOrder.css"; // Kept solely for off-screen PDF styling
 
@@ -455,7 +456,7 @@ const VendorPortal = () => {
           const safeParty = targetParty.replace(/"/g, '""');
           const safeComp = targetCompany.replace(/"/g, '""');
           poQuery = poQuery.or(
-            `and(vendor_name.eq."${safeParty}",company_scope.eq."${safeComp}"),vendor_name.eq."${safeParty} (${safeComp})",vendor_name.eq."${safeParty}::${safeComp}"`
+            `and(vendor_name.eq."${safeParty}",company_scope.eq."${safeComp}"),vendor_name.eq."${safeParty} (${safeComp})"`
           );
         } else {
           const safeParty = targetParty.replace(/"/g, '""');
@@ -467,7 +468,7 @@ const VendorPortal = () => {
         const res = await poQuery;
         if (res.error) {
           console.warn("Scoped PO query warning, using relaxed fallback:", res.error.message);
-          const cleanPartyPart = targetParty.includes("(") ? targetParty.split("(")[0].trim() : (targetParty.includes("::") ? targetParty.split("::")[0].trim() : targetParty);
+          const cleanPartyPart = parsePartyAndCompany(targetParty).party || targetParty;
           const fallbackRes = await supabase
             .from("purchase_purchase_orders")
             .select("*")

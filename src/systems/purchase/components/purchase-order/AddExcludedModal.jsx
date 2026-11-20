@@ -2,7 +2,8 @@ import React, { useState, useEffect } from "react";
 import { X, CheckSquare, Square, Plus, Search, AlertTriangle, XCircle, ArrowUpDown, ArrowUp, ArrowDown } from "lucide-react";
 import { supabase } from "../../lib/supabase";
 
-import { roundPoBox } from "../../utils/poTransformer";
+import { roundPoBox, parsePartyAndCompany } from "../../utils/poTransformer";
+import { shopMatches } from "../../utils/poHelpers";
 
 const AddExcludedModal = ({
   isOpen,
@@ -30,9 +31,7 @@ const AddExcludedModal = ({
   const subTitleColor = isRejectedMode ? "#b91c1c" : "#b45309";
   const btnBgColor = isRejectedMode ? "#dc2626" : "#d97706";
 
-  const isCompoundKey = typeof vendorName === "string" && vendorName.includes("::");
-  const rawVendor = isCompoundKey ? vendorName.split("::")[0].trim() : (vendorName || "").trim();
-  const targetCompany = isCompoundKey ? vendorName.split("::")[1].trim() : "";
+  const { party: rawVendor, company: targetCompany } = parsePartyAndCompany(vendorName || "");
 
   useEffect(() => {
     if (isOpen && vendorName) {
@@ -50,26 +49,69 @@ const AddExcludedModal = ({
       setIsLoading(true);
       setError(null);
 
-      // Query purchase_indent_items
-      let query = supabase
-        .from("purchase_indent_items")
-        .select("*, purchase_indents(shop_name)")
-        .order("created_at", { ascending: false });
+      let indentRows = [];
+      let approvedRows = [];
 
       if (isRejectedMode) {
-        query = query.ilike("approval_status", "%rejected%");
+        // Mode: Rejected items
+        // Rejected items ONLY reside in purchase_indent_items with approval_status = 'rejected'
+        let indentQuery = supabase
+          .from("purchase_indent_items")
+          .select("*, purchase_indents(shop_name)")
+          .ilike("approval_status", "%rejected%")
+          .order("id", { ascending: false });
+
+        if (rawVendor) {
+          indentQuery = indentQuery.ilike("party_name", `%${rawVendor}%`);
+        }
+
+        const { data, error: indentErr } = await indentQuery;
+        if (indentErr) {
+          console.error("[AddExcludedModal] Error fetching rejected items:", indentErr);
+          throw indentErr;
+        }
+        indentRows = data || [];
       } else {
-        query = query.eq("is_excluded", true);
+        // Mode: Excluded items
+        // Excluded items can be from indent stage (purchase_indent_items with is_excluded = true)
+        // or excluded at PO stage (purchase_approved_indent_items with po_status = 'excluded')
+        let indentQuery = supabase
+          .from("purchase_indent_items")
+          .select("*, purchase_indents(shop_name)")
+          .eq("is_excluded", true)
+          .order("id", { ascending: false });
+
+        if (rawVendor) {
+          indentQuery = indentQuery.ilike("party_name", `%${rawVendor}%`);
+        }
+
+        let approvedQuery = supabase
+          .from("purchase_approved_indent_items")
+          .select("*")
+          .eq("po_status", "excluded")
+          .order("id", { ascending: false });
+
+        if (rawVendor) {
+          approvedQuery = approvedQuery.ilike("party_name", `%${rawVendor}%`);
+        }
+
+        const [indentRes, approvedRes] = await Promise.all([
+          indentQuery,
+          approvedQuery,
+        ]);
+
+        if (indentRes.error && approvedRes.error) {
+          console.error("[AddExcludedModal] Error fetching excluded items:", indentRes.error, approvedRes.error);
+          throw indentRes.error;
+        }
+
+        indentRows = indentRes.data || [];
+        approvedRows = approvedRes.data || [];
       }
 
-      if (rawVendor) {
-        query = query.ilike("party_name", `%${rawVendor}%`);
-      }
+      const combinedRows = [...indentRows, ...approvedRows];
 
-      const { data, error: fetchErr } = await query;
-      if (fetchErr) throw fetchErr;
-
-      let fetchedItems = (data || []).map(row => {
+      let fetchedItems = combinedRows.map(row => {
         const parentShop = Array.isArray(row.purchase_indents)
           ? row.purchase_indents[0]?.shop_name
           : row.purchase_indents?.shop_name;
@@ -114,7 +156,8 @@ const AddExcludedModal = ({
           bcs,
           itemName: row.item_name,
           brandName: row.brand_name,
-          company_name: row.company_name || targetCompany || null,
+          company_name: row.company_name || row.company_scope || targetCompany || null,
+          company_scope: row.company_scope || row.company_name || targetCompany || null,
           liquorType: row.liquor_type,
           closingQty: row.closing_qty,
           mls: row.mls || row.ml_s || null,
@@ -123,9 +166,8 @@ const AddExcludedModal = ({
 
       // Filter by shopName if specified and not 'All'
       if (shopName && shopName !== "All") {
-        const cleanShop = shopName.trim().toUpperCase();
         fetchedItems = fetchedItems.filter(
-          item => !item.shopName || item.shopName === "Unknown" || item.shopName.trim().toUpperCase() === cleanShop
+          item => !item.shopName || item.shopName === "Unknown" || shopMatches(item.shopName, shopName)
         );
       }
 
@@ -133,13 +175,27 @@ const AddExcludedModal = ({
       if (targetCompany) {
         const cleanTargetCompany = targetCompany.toLowerCase();
         fetchedItems = fetchedItems.filter(item => {
-          const c = (item.company_name || "").trim().toLowerCase();
-          return !c || c === cleanTargetCompany;
+          const cScope = (item.company_scope || "").trim().toLowerCase();
+          const cName = (item.company_name || "").trim().toLowerCase();
+          if (!cScope && !cName) return true;
+          return cScope === cleanTargetCompany || cName === cleanTargetCompany ||
+            cScope.includes(cleanTargetCompany) || cleanTargetCompany.includes(cScope) ||
+            cName.includes(cleanTargetCompany) || cleanTargetCompany.includes(cName);
         });
       }
 
+      // De-duplicate by item.id
+      const seenIds = new Set();
+      const deduped = [];
+      for (const item of fetchedItems) {
+        if (!item.id || !seenIds.has(item.id)) {
+          if (item.id) seenIds.add(item.id);
+          deduped.push(item);
+        }
+      }
+
       // Filter out items already in the active table
-      const filtered = fetchedItems.filter(item => !alreadyAddedIds.includes(item.id));
+      const filtered = deduped.filter(item => !alreadyAddedIds.includes(item.id));
       setItems(filtered);
     } catch (err) {
       console.error(`[AddExcludedModal] Error fetching ${mode} items:`, err);
@@ -204,7 +260,8 @@ const AddExcludedModal = ({
   const handleConfirmAdd = () => {
     const selectedItems = items.filter(i => selectedIds.has(i.id)).map(i => ({
       ...i,
-      company_name: i.company_name || targetCompany || null
+      company_name: i.company_name || targetCompany || null,
+      company_scope: i.company_scope || targetCompany || null
     }));
     onAddItems(selectedItems);
     onClose();

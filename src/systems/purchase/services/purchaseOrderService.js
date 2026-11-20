@@ -1152,17 +1152,20 @@ export const markApprovedItemsAsOrdered = async (uniqueIndentId, vendorName, poI
           .eq("id", item.id)
           .select();
 
-        // If item was not in purchase_approved_indent_items (e.g. excluded item from purchase_indent_items)
+        // If item was not in purchase_approved_indent_items (e.g. excluded/rejected item from purchase_indent_items)
         if (!data || data.length === 0) {
-          await supabase
-            .from("purchase_indent_items")
-            .update({
-              po_status: "ordered",
-              po_id: poId,
-              is_excluded: false,
-              updated_at: new Date().toISOString()
-            })
-            .eq("id", item.id);
+          try {
+            await supabase
+              .from("purchase_indent_items")
+              .update({
+                approval_status: "approved",
+                is_excluded: false,
+                updated_at: new Date().toISOString()
+              })
+              .eq("id", item.id);
+          } catch (itemErr) {
+            console.warn("Could not update purchase_indent_items record:", itemErr?.message);
+          }
         }
       }
     }
