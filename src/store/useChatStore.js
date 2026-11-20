@@ -58,6 +58,7 @@ export const useChatStore = create((set, get) => ({
   selectedStoreIds: [],
   selectedEmployeeIds: [],
   roleFilter: 'all',
+  statusFilter: 'active',
   shopSearchQuery: '',
   storeSearchQuery: '',
   composerText: DEFAULT_BROADCAST_TEXT,
@@ -148,37 +149,84 @@ export const useChatStore = create((set, get) => ({
 
       if (shopsErr) throw shopsErr;
 
-      // 2. Fetch master users to determine active/inactive status and authoritative roles
+      // 2. Fetch master users from users table (authoritative source for Master Setting active/inactive status)
       const { data: usersDb, error: usersErr } = await supabase
         .from('users')
-        .select('id, employee_id, user_name, role, designation, status, shop_name, mobile_no');
+        .select('*');
 
       if (usersErr) console.warn('Could not fetch master users list:', usersErr);
 
-      // Build master user lookup by employee_id, user_name, and phone
+      // Helper to detect if a Master Setting user is inactive
+      const isMasterUserInactive = (u) => {
+        if (!u) return false;
+        const raw = String(u.status || '').trim().toLowerCase();
+        if (['inactive', 'disabled', 'false', '0', 'resigned', 'terminated', 'left'].includes(raw)) return true;
+        if (u.is_active === false) return true;
+        return false;
+      };
+
+      const getPhoneDigits = (phone) => {
+        if (!phone) return '';
+        return String(phone).replace(/\D/g, '').slice(-10);
+      };
+
+      const getMasterUserPhones = (u) => {
+        const candidates = [u.number, u.mobile, u.phone, u.mobile_no, u.mobile_number];
+        const phones = [];
+        candidates.forEach((c) => {
+          const d = getPhoneDigits(c);
+          if (d && d.length === 10 && !phones.includes(d)) phones.push(d);
+        });
+        return phones;
+      };
+
+      const cleanStr = (s) => String(s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+      // Build master user lookup maps and inactive sets
       const masterUserByEmpId = new Map();
       const masterUserByName = new Map();
+      const masterUserByCleanName = new Map();
       const masterUserByPhone = new Map();
 
+      const masterInactiveEmpIds = new Set();
+      const masterInactiveNames = new Set();
+      const masterInactivePhones = new Set();
+
       (usersDb || []).forEach((u) => {
-        if (u.employee_id) masterUserByEmpId.set(String(u.employee_id).trim().toLowerCase(), u);
-        if (u.user_name) masterUserByName.set(String(u.user_name).trim().toLowerCase(), u);
-        if (u.mobile_no) {
-          const digits = String(u.mobile_no).replace(/\D/g, '').slice(-10);
-          if (digits) masterUserByPhone.set(digits, u);
+        const isInactive = isMasterUserInactive(u);
+
+        if (u.employee_id) {
+          const k = String(u.employee_id).trim().toLowerCase();
+          masterUserByEmpId.set(k, u);
+          if (isInactive) masterInactiveEmpIds.add(k);
         }
+
+        if (u.user_name) {
+          const rawName = String(u.user_name).trim().toLowerCase();
+          masterUserByName.set(rawName, u);
+          const cName = cleanStr(rawName);
+          if (cName) {
+            masterUserByCleanName.set(cName, u);
+            if (isInactive) masterInactiveNames.add(cName);
+          }
+        }
+
+        const phones = getMasterUserPhones(u);
+        phones.forEach((digits) => {
+          masterUserByPhone.set(digits, u);
+          if (isInactive) masterInactivePhones.add(digits);
+        });
       });
 
       // 3. Fetch HR employees
       const { data: hrEmpsDb, error: hrEmpsErr } = await supabase
         .from('hr_management_employees')
-        .select('id, employee_id, name_as_per_aadhar, mobile_no, designation, joining_company_name, status')
-        .not('mobile_no', 'is', null)
+        .select('*')
         .order('name_as_per_aadhar', { ascending: true });
 
       if (hrEmpsErr) throw hrEmpsErr;
 
-      // 4. Group and map ONLY master active status employees to shops
+      // 4. Group and map employees to shops, setting authoritative master status
       const mappedShops = (shopsDb || []).map((shop) => {
         const shopLower = (shop.shop_name || '').toLowerCase().trim();
         const seenDigits = new Set();
@@ -188,27 +236,52 @@ export const useChatStore = create((set, get) => ({
           const empShop = (emp.joining_company_name || '').toLowerCase().trim();
           if (empShop !== shopLower) return;
 
-          const rawPhone = emp.mobile_no ? String(emp.mobile_no).trim() : '';
-          const digits = rawPhone.replace(/\D/g, '').slice(-10);
+          const rawPhone = emp.mobile_no || emp.candidate_mobile || emp.mobile || emp.phone || emp.HR_SYSTEM_employee_data?.mobile_no || '';
+          const digits = getPhoneDigits(rawPhone);
           if (!digits || digits.length < 10) return;
 
-          const empIdKey = emp.employee_id ? String(emp.employee_id).trim().toLowerCase() : '';
-          const nameKey = emp.name_as_per_aadhar ? String(emp.name_as_per_aadhar).trim().toLowerCase() : '';
+          const empIdKey = (emp.employee_id || emp.HR_SYSTEM_employee_data?.employee_id || '').toString().trim().toLowerCase();
+          const empName = emp.name_as_per_aadhar || emp.candidate_name || emp.HR_SYSTEM_employee_data?.name_as_per_aadhar || '';
+          const cName = cleanStr(empName);
 
-          const masterUser = (empIdKey && masterUserByEmpId.get(empIdKey)) ||
-                             (nameKey && masterUserByName.get(nameKey)) ||
-                             (digits && masterUserByPhone.get(digits));
-
-          // Strict Master Active Status:
-          // Check HR status
-          const hrStatus = (emp.status || 'active').toLowerCase().trim();
-          if (hrStatus === 'inactive') return;
-
-          // Check Master User status (from users table)
-          if (masterUser) {
-            const masterStatus = (masterUser.status || 'active').toLowerCase().trim();
-            if (masterStatus === 'inactive') return;
+          // Resolve master user from users table
+          let masterUser = null;
+          if (empIdKey && masterUserByEmpId.has(empIdKey)) {
+            masterUser = masterUserByEmpId.get(empIdKey);
+          } else if (digits && masterUserByPhone.has(digits)) {
+            masterUser = masterUserByPhone.get(digits);
+          } else if (empName && masterUserByName.has(empName.trim().toLowerCase())) {
+            masterUser = masterUserByName.get(empName.trim().toLowerCase());
+          } else if (cName && masterUserByCleanName.has(cName)) {
+            masterUser = masterUserByCleanName.get(cName);
+          } else if (cName) {
+            for (const [k, u] of masterUserByCleanName.entries()) {
+              if (k.length >= 4 && (cName.includes(k) || k.includes(cName))) {
+                masterUser = u;
+                break;
+              }
+            }
           }
+
+          // Authoritative Master Setting Active / Inactive check
+          let isInactive = false;
+          if (empIdKey && masterInactiveEmpIds.has(empIdKey)) {
+            isInactive = true;
+          } else if (digits && masterInactivePhones.has(digits)) {
+            isInactive = true;
+          } else if (cName && masterInactiveNames.has(cName)) {
+            isInactive = true;
+          } else if (masterUser) {
+            isInactive = isMasterUserInactive(masterUser);
+          } else {
+            const hrRaw = String(emp.status || emp.employee_status || emp.Employee_status || '').trim().toLowerCase();
+            if (['inactive', 'disabled', 'terminated', 'resigned', 'left'].includes(hrRaw)) {
+              isInactive = true;
+            }
+          }
+
+          const masterStatus = isInactive ? 'Inactive' : 'Active';
+          const isActive = !isInactive;
 
           if (seenDigits.has(digits)) return;
           seenDigits.add(digits);
@@ -249,21 +322,26 @@ export const useChatStore = create((set, get) => ({
 
           shopEmployees.push({
             id: emp.id.toString(),
+            employeeId: empIdKey,
             name: emp.name_as_per_aadhar || masterUser?.user_name || 'Unnamed',
             role: displayRole,
             roleCategory,
             phone: rawPhone,
-            status: 'online',
+            status: isActive ? 'active' : 'inactive',
+            masterStatus,
+            isActive,
           });
         });
 
-        // Also include active users from usersDb directly assigned to this shop or all shops
+        // Also include users from usersDb directly assigned to this shop or all shops
         (usersDb || []).forEach((u) => {
-          const masterStatus = (u.status || 'active').toLowerCase().trim();
-          if (masterStatus === 'inactive') return;
+          const isInactive = isMasterUserInactive(u);
+          const masterStatus = isInactive ? 'Inactive' : 'Active';
+          const isActive = !isInactive;
 
-          const uPhone = u.mobile_no ? String(u.mobile_no).trim() : '';
-          const uDigits = uPhone.replace(/\D/g, '').slice(-10);
+          const phones = getMasterUserPhones(u);
+          const uDigits = phones[0] || '';
+          const uPhone = u.number || u.mobile || u.phone || u.mobile_no || '';
           if (!uDigits || uDigits.length < 10) return;
 
           const uShop = (u.shop_name || '').toLowerCase().trim();
@@ -308,11 +386,14 @@ export const useChatStore = create((set, get) => ({
 
           shopEmployees.push({
             id: `user-${u.id}`,
+            employeeId: u.employee_id || '',
             name: u.user_name || 'User',
             role: u.designation || (roleCat === 'admin' ? (u.role ? u.role.toUpperCase() : 'Admin') : roleCat === 'manager' ? 'Manager' : 'Employee'),
             roleCategory: roleCat,
             phone: uPhone,
-            status: 'online',
+            status: isActive ? 'active' : 'inactive',
+            masterStatus,
+            isActive,
           });
         });
 
@@ -320,19 +401,20 @@ export const useChatStore = create((set, get) => ({
           id: shop.id.toString(),
           name: shop.shop_name,
           address: '',
-          totalEmployees: shopEmployees.length,
+          totalEmployees: shopEmployees.filter((e) => e.isActive).length,
+          allEmployeesCount: shopEmployees.length,
           employees: shopEmployees,
         };
       });
 
-      // 5. Update store and pre-select the first shop + its employees
+      // 5. Update store and pre-select ONLY active employees from the first shop
       const firstShop = mappedShops[0];
       set({
         shops: mappedShops,
         stores: mappedShops,
         selectedShopIds: firstShop ? [firstShop.id] : [],
         selectedStoreIds: firstShop ? [firstShop.id] : [],
-        selectedEmployeeIds: firstShop ? firstShop.employees.map((e) => e.id) : [],
+        selectedEmployeeIds: firstShop ? firstShop.employees.filter((e) => e.isActive).map((e) => e.id) : [],
         loading: false,
       });
     } catch (err) {
@@ -345,11 +427,12 @@ export const useChatStore = create((set, get) => ({
   setShopSearchQuery: (q) => set({ shopSearchQuery: q, storeSearchQuery: q }),
   setStoreSearchQuery: (q) => set({ shopSearchQuery: q, storeSearchQuery: q }),
   setRoleFilter: (f) => set({ roleFilter: f }),
+  setStatusFilter: (f) => set({ statusFilter: f }),
 
   selectAllShops: () =>
     set((s) => {
       const allShopIds = s.shops.map((st) => st.id)
-      const allEmpIds = s.shops.flatMap((st) => st.employees.map((e) => e.id))
+      const allEmpIds = s.shops.flatMap((st) => st.employees.filter((e) => e.isActive).map((e) => e.id))
       return {
         selectedShopIds: allShopIds,
         selectedStoreIds: allShopIds,
@@ -372,7 +455,7 @@ export const useChatStore = create((set, get) => ({
         : [...s.selectedShopIds, shopId]
 
       const shop = s.shops.find((st) => st.id === shopId)
-      const shopEmpIds = shop ? shop.employees.map((e) => e.id) : []
+      const shopEmpIds = shop ? shop.employees.filter((e) => e.isActive).map((e) => e.id) : []
 
       const nextEmpIds = isSelected
         ? s.selectedEmployeeIds.filter((id) => !shopEmpIds.includes(id))
