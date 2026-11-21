@@ -461,11 +461,12 @@ export default function CashTallyItems({ hideHeader = false, currentUser, showAc
               ) : (
                 records.map((row) => {
                   const isEditing = editingRowId === row.id;
-                  const liveTotal = row.total_closing_amount;
+                  const liveTotal = isEditing
+                    ? calculateLiveTotal(editValues)
+                    : (parseFloat(row.total_closing_amount) || 0);
 
                   const diff =
-                    (parseFloat(row.total_sales_amt) || 0) -
-                    (parseFloat(row.total_closing_amount) || 0);
+                    (parseFloat(row.total_sales_amt) || 0) - liveTotal;
 
                   return (
                     <tr key={row.id} className="hover:bg-slate-50/40 transition-colors text-xs sm:text-sm">

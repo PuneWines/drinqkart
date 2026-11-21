@@ -601,14 +601,14 @@ export default function PettyCash({ onClose = () => { } }: PettyCashProps) {
           <table className="w-full text-sm">
             <thead className="bg-[#2a5298] text-white">
               <tr>
-                {['#', 'ID', 'Date', 'Shop', 'User', 'Opening', 'Expense', 'Closing', 'Status', 'Actions'].map(h => (
+                {['#', 'ID', 'Date', 'Shop', 'User', 'Opening', 'Expense', 'Closing', 'Status', 'Completed By / Time', 'Actions'].map(h => (
                   <th key={h} className="text-left px-4 py-3 font-semibold text-xs uppercase tracking-wider whitespace-nowrap">{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-100">
               {loading && (
-                <tr><td colSpan={10} className="text-center py-16 text-gray-400">
+                <tr><td colSpan={11} className="text-center py-16 text-gray-400">
                   <div className="flex flex-col items-center gap-3">
                     <div className="w-8 h-8 border-4 border-[#2a5298] border-t-transparent rounded-full animate-spin" />
                     <span>Loading records…</span>
@@ -616,7 +616,7 @@ export default function PettyCash({ onClose = () => { } }: PettyCashProps) {
                 </td></tr>
               )}
               {!loading && filtered.length === 0 && (
-                <tr><td colSpan={10} className="text-center py-16 text-gray-400">
+                <tr><td colSpan={11} className="text-center py-16 text-gray-400">
                   <div className="flex flex-col items-center gap-2">
                     <FaFileAlt className="text-4xl text-gray-300" />
                     <p className="font-medium">No records found</p>
@@ -637,22 +637,33 @@ export default function PettyCash({ onClose = () => { } }: PettyCashProps) {
                   <td className="px-4 py-3 text-rose-600 font-semibold whitespace-nowrap">{fmt(row.totalExpense)}</td>
                   <td className="px-4 py-3 text-emerald-700 font-semibold whitespace-nowrap">{fmt(row.closing)}</td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    <div className="flex flex-col items-start gap-1">
-                      <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${row.status === 'completed'
-                          ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
-                          : 'bg-amber-100 text-amber-700 border-amber-300'
-                        }`}>
-                        {row.status || 'pending'}
-                      </span>
-                      {row.status === 'completed' && row.completedBy && (
-                        <span
-                          className="text-[11px] text-gray-500 font-medium leading-tight"
-                          title={row.completedAt ? `Completed on ${new Date(row.completedAt).toLocaleString('en-IN')}` : undefined}
-                        >
-                          by <span className="font-semibold text-gray-700">{row.completedBy}</span>
-                        </span>
-                      )}
-                    </div>
+                    <span className={`px-2.5 py-0.5 text-xs font-semibold rounded-full border ${row.status === 'completed'
+                        ? 'bg-emerald-100 text-emerald-700 border-emerald-300'
+                        : 'bg-amber-100 text-amber-700 border-amber-300'
+                      }`}>
+                      {row.status || 'pending'}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    {row.status === 'completed' && row.completedBy ? (
+                      <div className="flex flex-col text-xs leading-tight">
+                        <span className="font-semibold text-gray-800">{row.completedBy}</span>
+                        {row.completedAt && (
+                          <span className="text-[11px] text-gray-400 mt-0.5">
+                            {new Date(row.completedAt).toLocaleString('en-IN', {
+                              day: '2-digit',
+                              month: 'short',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                              hour12: true,
+                            })}
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <span className="text-gray-300 font-medium">—</span>
+                    )}
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
                     {isModifyAllowed && (
