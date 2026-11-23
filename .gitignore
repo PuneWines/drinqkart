@@ -25,7 +25,14 @@ dist-ssr
 *.env
 Sale Page NO 1.png
 k6_load_test.js
-query_optimization_indexes.sql
-src/systems/inventory/atomic_transactions_rpc.sql
-src/systems/inventory/schema_integrity_update.sql
+# Database SQL scripts & queries
+*.sql
+**/*.sql
+
+# Node MJS scripts (keep required dev server runner scripts/dev.mjs)
+*.mjs
+**/*.mjs
+!scripts/dev.mjs
+
 Security_report.md
+require.md
