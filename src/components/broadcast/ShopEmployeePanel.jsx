@@ -296,7 +296,7 @@ export default function ShopEmployeePanel() {
               className="w-full pl-2.5 pr-7 py-1.5 text-xs bg-gray-50/80 hover:bg-white border border-gray-200 rounded-xl text-gray-800 font-semibold focus:outline-none focus:border-[#25D366] appearance-none cursor-pointer transition-colors truncate"
             >
               <option value="all">All Roles ({roleCounts.all})</option>
-              <option value="Employees">Employees ({roleCounts.Employees})</option>
+              <option value="Employees">Users ({roleCounts.Employees})</option>
               <option value="Managers">Managers ({roleCounts.Managers})</option>
               <option value="Admins">Admins ({roleCounts.Admins})</option>
             </select>

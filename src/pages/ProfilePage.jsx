@@ -520,8 +520,12 @@ export default function ProfilePage() {
         .lte('attendance_date', lastDayStr)
         .order('attendance_date', { ascending: false });
 
-      const [checklistRes, delegationRes, workRes, attendanceRes] = await Promise.all([
-        checklistQuery, delegationQuery, workQuery, attendanceQuery
+      const holidaysQuery = supabase
+        .from('holidays')
+        .select('holiday_date, holiday_name');
+
+      const [checklistRes, delegationRes, workRes, attendanceRes, holidaysRes] = await Promise.all([
+        checklistQuery, delegationQuery, workQuery, attendanceQuery, holidaysQuery
       ]);
 
       const parseTaskDate = (str) => {
@@ -595,8 +599,49 @@ export default function ProfilePage() {
         }
       }
 
-      // Generate missing absent entries for dates in current month up to today
-      const loggedDatesSet = new Set(personalAttendance.map(log => log.attendance_date).filter(Boolean));
+      // Helper to normalize any date representation to YYYY-MM-DD
+      const normalizeDateStr = (rawDate) => {
+        if (!rawDate) return '';
+        const s = String(rawDate).trim();
+        if (s.includes('T')) return s.split('T')[0].trim();
+        if (s.includes(' ')) return s.split(' ')[0].trim();
+        if (s.includes('/')) {
+          const parts = s.split('/');
+          if (parts.length === 3) {
+            if (parts[0].length === 4) return `${parts[0]}-${parts[1].padStart(2, '0')}-${parts[2].padStart(2, '0')}`;
+            return `${parts[2]}-${parts[1].padStart(2, '0')}-${parts[0].padStart(2, '0')}`;
+          }
+        }
+        return s;
+      };
+
+      const holidayMap = new Map();
+      (holidaysRes?.data || []).forEach(h => {
+        if (h.holiday_date) {
+          const dKey = normalizeDateStr(h.holiday_date);
+          if (dKey) {
+            holidayMap.set(dKey, h.holiday_name || 'Holiday');
+          }
+        }
+      });
+
+      // Normalize personal attendance records against holidays if recorded as absent
+      personalAttendance = personalAttendance.map(log => {
+        const dKey = normalizeDateStr(log.attendance_date);
+        const st = (log.status || '').toLowerCase();
+        if (holidayMap.has(dKey) && (st === 'absent' || !st)) {
+          return {
+            ...log,
+            status: 'Holiday',
+            is_holiday: true,
+            punched_store_name: (log.punched_store_name && log.punched_store_name !== '-') ? log.punched_store_name : holidayMap.get(dKey)
+          };
+        }
+        return log;
+      });
+
+      // Generate missing entries (Holiday or Absent) for dates in current month up to today
+      const loggedDatesSet = new Set(personalAttendance.map(log => normalizeDateStr(log.attendance_date)).filter(Boolean));
       const missingAbsentLogs = [];
       let d = new Date(currentYear, currentMonth, 1);
       const todayDateObj = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -604,15 +649,29 @@ export default function ProfilePage() {
       while (d <= todayDateObj) {
         const dStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
         if (!loggedDatesSet.has(dStr)) {
-          missingAbsentLogs.push({
-            id: `generated-absent-${dStr}`,
-            attendance_date: dStr,
-            in_time: '--',
-            out_time: '--',
-            punched_store_name: '-',
-            status: 'Absent',
-            is_generated: true
-          });
+          const holidayName = holidayMap.get(dStr);
+          if (holidayName) {
+            missingAbsentLogs.push({
+              id: `generated-holiday-${dStr}`,
+              attendance_date: dStr,
+              in_time: '--',
+              out_time: '--',
+              punched_store_name: holidayName,
+              status: 'Holiday',
+              is_holiday: true,
+              is_generated: true
+            });
+          } else {
+            missingAbsentLogs.push({
+              id: `generated-absent-${dStr}`,
+              attendance_date: dStr,
+              in_time: '--',
+              out_time: '--',
+              punched_store_name: '-',
+              status: 'Absent',
+              is_generated: true
+            });
+          }
         }
         d.setDate(d.getDate() + 1);
       }
@@ -628,9 +687,14 @@ export default function ProfilePage() {
         return ['present', 'late', 'on time', 'half day', 'duty'].includes(st) || log.is_late;
       }).length;
 
+      const holidayCount = fullMonthAttendance.filter(log => {
+        const st = (log.status || '').toLowerCase();
+        return st.includes('holiday');
+      }).length;
+
       const absentCount = fullMonthAttendance.filter(log => {
         const st = (log.status || '').toLowerCase();
-        return st === 'absent' || st.includes('absent');
+        return (st === 'absent' || st.includes('absent')) && !st.includes('holiday');
       }).length;
 
       const lateCount = fullMonthAttendance.filter(log => {
@@ -639,10 +703,17 @@ export default function ProfilePage() {
       }).length;
 
       const missCount = fullMonthAttendance.filter(log => (log.status || '').toLowerCase() === 'miss').length;
-      const attendancePercentage = totalLogs > 0 ? Math.round((presentCount / totalLogs) * 100) : 100;
+      const workingDays = Math.max(0, totalLogs - holidayCount);
+      const attendancePercentage = workingDays > 0 ? Math.round((presentCount / workingDays) * 100) : 100;
 
       setAttendanceStats({
-        present: presentCount, absent: absentCount, late: lateCount, miss: missCount, total: totalLogs, percentage: Math.max(0, Math.min(100, attendancePercentage))
+        present: presentCount,
+        absent: absentCount,
+        late: lateCount,
+        miss: missCount,
+        holidays: holidayCount,
+        total: totalLogs,
+        percentage: Math.max(0, Math.min(100, attendancePercentage))
       });
 
     } catch (err) {
@@ -1271,10 +1342,12 @@ export default function ProfilePage() {
                         const st = (log.status || 'Present').toLowerCase();
                         const isPresent = st.includes('present') || st.includes('on time') || st.includes('duty');
                         const isLate = st.includes('late');
-                        const isAbsent = st.includes('absent');
+                        const isHoliday = st.includes('holiday');
+                        const isAbsent = st.includes('absent') && !isHoliday;
                         
                         let badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
-                        if (isLate) badgeClass = 'bg-amber-100 text-amber-800 border-amber-200';
+                        if (isHoliday) badgeClass = 'bg-purple-100 text-purple-800 border-purple-200';
+                        else if (isLate) badgeClass = 'bg-amber-100 text-amber-800 border-amber-200';
                         else if (isPresent) badgeClass = 'bg-emerald-100 text-emerald-800 border-emerald-200';
                         else if (isAbsent) badgeClass = 'bg-rose-100 text-rose-800 border-rose-200';
 
