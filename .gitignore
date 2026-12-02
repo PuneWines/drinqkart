@@ -36,3 +36,13 @@ k6_load_test.js
 
 Security_report.md
 require.md
+
+# Botivate Automation & Task Reports
+Botivate/
+report.md
+botivate_submit.js
+tasks_payload.json
+test_2_tasks_exact.js
+test_2_tasks.js
+inspect_botivate.js
+
