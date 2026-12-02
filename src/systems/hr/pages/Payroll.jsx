@@ -407,7 +407,12 @@ const Payroll = () => {
             });
             setEmpPhotoMap(photoMap);
 
-            // Filter out inactive employees exclusively based on Master Settings users table status
+            const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+            const totalDays = 30; // Every employee has fixed monthly Total days = 30
+            const startDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
+            const endDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+
+            // Filter out inactive employees and employees who joined after the selected month
             const activeEmployees = (dbEmployees || []).filter(emp => {
                 const details = emp.HR_SYSTEM_employee_data || {};
                 const empId = emp.employee_id || details.employee_id;
@@ -416,14 +421,18 @@ const Payroll = () => {
                 if (isInactiveRecord(empId, empName)) {
                     return false;
                 }
+
+                const rawDoj = emp.date_of_joining || emp.doj || emp.joining_date || details.date_of_joining || details.doj || details.joining_date;
+                if (rawDoj) {
+                    const empDoj = String(rawDoj).slice(0, 10);
+                    if (empDoj > endDateStr) {
+                        return false;
+                    }
+                }
                 return true;
             });
 
             // 2. Fetch daily logs for the month to find matched and unmatched employee stats using pagination
-            const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
-            const totalDays = 30; // Every employee has fixed monthly Total days = 30
-            const startDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
-            const endDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
 
             let dbLogs = [];
             let logPage = 0;
