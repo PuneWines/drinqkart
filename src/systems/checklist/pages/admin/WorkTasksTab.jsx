@@ -458,29 +458,39 @@ const WorkTasksTab = ({
       { id: "duration", label: "Extra Time" },
     ];
 
+    const role = (userRole || "").toLowerCase().trim();
+    const isAdminOrHod = role === "admin" || role === "superadmin" || role === "masteradmin" || role === "hod";
+
     if (showHistory) {
-      const role = (userRole || "").toLowerCase();
-      if (role === "admin") {
+      if (isAdminOrHod) {
         return [
           ...baseHeaders,
           { id: "user_status", label: "Employee Task" },
           { id: "manager_status", label: "Manager Approval" },
-          { id: "admin_status", label: "Admin Approval" }
+          { id: "admin_status", label: "Admin / HOD Approval" }
         ];
       } else if (role === "manager") {
         return [
           ...baseHeaders,
           { id: "user_status", label: "Employee Task" },
-          { id: "manager_status", label: "Manager Approval" }
+          { id: "manager_status", label: "Manager Approval" },
+          { id: "admin_status", label: "Admin / HOD Approval" }
         ];
       } else {
         return [
           ...baseHeaders,
-          { id: "user_status", label: "Task Status" }
+          { id: "user_status", label: "Task Status" },
+          { id: "manager_status", label: "Manager Approval" },
+          { id: "admin_status", label: "Admin / HOD Approval" }
         ];
       }
     } else {
-      return [...baseHeaders, { id: "status", label: "Status" }];
+      return [
+        ...baseHeaders,
+        { id: "status", label: "Status" },
+        { id: "manager_status", label: "Manager Approval" },
+        { id: "admin_status", label: "Admin / HOD Approval" }
+      ];
     }
   }, [showHistory, userRole]);
 
@@ -1534,7 +1544,7 @@ const WorkTasksTab = ({
                                   ) : header.id === "manager_status" ? (
                                     renderManagerStatus(task, formatDateWithTime)
                                   ) : header.id === "admin_status" ? (
-                                    renderAdminStatus(task)
+                                    renderAdminStatus(task, formatDateWithTime)
                                   ) : header.id === "status" ? (
                                     (() => {
                                       const wStatus = (task.work_status || task.status || "").toUpperCase();
