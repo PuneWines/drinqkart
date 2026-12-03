@@ -12,6 +12,31 @@ export const useAuth = () => useContext(AuthContext);
 // (hr_user, vishal_snacks_user, etc.) so legacy subsystem components continue to function.
 const STORAGE_KEY = "drinqkart_user";
 
+const issueSessionCookie = async (userId) => {
+  if (!userId) return;
+  try {
+    await fetch("/api/auth/session", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      credentials: "include",
+      body: JSON.stringify({ userId }),
+    });
+  } catch (e) {
+    console.warn("Failed to issue session cookie:", e);
+  }
+};
+
+const clearSessionCookie = async () => {
+  try {
+    await fetch("/api/auth/logout", {
+      method: "POST",
+      credentials: "include",
+    });
+  } catch (e) {
+    console.warn("Failed to clear session cookie:", e);
+  }
+};
+
 export const parseChecklistAllowedPages = (userData) => {
   if (!userData) return [];
 
@@ -390,7 +415,31 @@ export const AuthProvider = ({ children }) => {
   };
 
   useEffect(() => {
-    refreshUser();
+    let active = true;
+    const initCookieSession = async () => {
+      try {
+        const res = await fetch("/api/auth/me", { credentials: "include" });
+        if (!active) return;
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.authenticated && data?.user) {
+            const cookieUser = { ...(user || {}), ...data.user, system: user?.system || "checklist" };
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(cookieUser));
+            syncSubsystemSessions(cookieUser);
+            setUser(cookieUser);
+            return;
+          }
+        }
+      } catch (e) {
+        // Backend proxy might not be running in standalone preview; fall back safely
+      }
+      if (user?.id) {
+        await issueSessionCookie(user.id);
+        refreshUser();
+      }
+    };
+    initCookieSession();
+    return () => { active = false; };
   }, []);
 
   const tryChecklistLogin = async (trimmedInput, password, selectedRole = null) => {
@@ -560,9 +609,11 @@ export const AuthProvider = ({ children }) => {
         };
       }
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(userObj));
-      syncSubsystemSessions(userObj);
-      setUser(userObj);
+      const { password: _pwd, token: _tok, session_token: _stok, ...safeUserObj } = userObj;
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(safeUserObj));
+      syncSubsystemSessions(safeUserObj);
+      await issueSessionCookie(safeUserObj.id);
+      setUser(safeUserObj);
       return { success: true, redirect: "/dashboard/admin" };
     } else if (checklistRes.isInactive) {
       return {
@@ -617,9 +668,11 @@ export const AuthProvider = ({ children }) => {
           };
         }
 
-        localStorage.setItem(STORAGE_KEY, JSON.stringify(userObj));
-        syncSubsystemSessions(userObj);
-        setUser(userObj);
+        const { password: _pwd, token: _tok, session_token: _stok, ...safeUserObj } = userObj;
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(safeUserObj));
+        syncSubsystemSessions(safeUserObj);
+        await issueSessionCookie(safeUserObj.id);
+        setUser(safeUserObj);
         return { success: true, redirect: "/dashboard/admin" };
       } else if (fallbackChecklistRes && fallbackChecklistRes.isInactive) {
         return {
@@ -634,6 +687,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    clearSessionCookie();
     localStorage.removeItem(STORAGE_KEY);
     clearSubsystemSessions();
     setUser(null);
