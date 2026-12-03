@@ -984,13 +984,15 @@ const Payroll = () => {
 
                 const adv = advanceMap[matchedKey] || advanceMap[empIdLower] || advanceMap[empNameLower] || { advanceDeduction: 0, fixedAdvanceAmount: 0, fixedAdvanceDeduction: 0 };
                 const isPaidRecord = savedPayroll?.status?.toString().toLowerCase().trim() === 'paid';
+                const hasSavedAdvance =
+                    savedPayroll &&
+                    savedPayroll.advance_deduction !== null &&
+                    savedPayroll.advance_deduction !== undefined;
                 const advDeduction = isPaidRecord
                     ? (Number(savedPayroll.advance_deduction) || 0)
-                    : (adv.advanceDeduction > 0
-                        ? adv.advanceDeduction
-                        : (savedPayroll && savedPayroll.advance_deduction !== null && savedPayroll.advance_deduction !== undefined
-                            ? Number(savedPayroll.advance_deduction)
-                            : 0));
+                    : (hasSavedAdvance
+                        ? Number(savedPayroll.advance_deduction)
+                        : (adv.advanceDeduction > 0 ? adv.advanceDeduction : 0));
 
                 const fixedAdvBalance = adv.fixedAdvanceAmount || (savedPayroll ? Number(savedPayroll.fixed_advance) || Number(savedPayroll.fixed_advance_amount) || 0 : 0);
 
@@ -1064,13 +1066,15 @@ const Payroll = () => {
 
                 const adv = advanceMap[empIdLower] || { advanceDeduction: 0, fixedAdvanceAmount: 0, fixedAdvanceDeduction: 0 };
                 const isPaidRecord = savedPayroll?.status?.toString().toLowerCase().trim() === 'paid';
+                const hasSavedAdvance =
+                    savedPayroll &&
+                    savedPayroll.advance_deduction !== null &&
+                    savedPayroll.advance_deduction !== undefined;
                 const advDeduction = isPaidRecord
                     ? (Number(savedPayroll.advance_deduction) || 0)
-                    : (adv.advanceDeduction > 0
-                        ? adv.advanceDeduction
-                        : (savedPayroll && savedPayroll.advance_deduction !== null && savedPayroll.advance_deduction !== undefined
-                            ? Number(savedPayroll.advance_deduction)
-                            : 0));
+                    : (hasSavedAdvance
+                        ? Number(savedPayroll.advance_deduction)
+                        : (adv.advanceDeduction > 0 ? adv.advanceDeduction : 0));
 
                 const fixedAdvBalance = adv.fixedAdvanceAmount || (savedPayroll ? Number(savedPayroll.fixed_advance) || Number(savedPayroll.fixed_advance_amount) || 0 : 0);
 
