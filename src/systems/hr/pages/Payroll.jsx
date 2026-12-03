@@ -18,6 +18,8 @@ const Payroll = () => {
     const [searchTerm, setSearchTerm] = useState('');
     // Tracks which month/year each dataset was last loaded for, to avoid refetching
     const loadedKeysRef = React.useRef({ payroll: null, history: null });
+    const fetchRequestIdRef = React.useRef(0);
+    const masterDataCacheRef = React.useRef(null);
     const [selectedMonth, setSelectedMonth] = useState(new Date().getMonth() + 1);
     const [selectedYear, setSelectedYear] = useState(new Date().getFullYear());
 
@@ -325,7 +327,8 @@ const Payroll = () => {
     }, []);
 
     // Fetch dynamic payroll data from Supabase and Google Sheet advances
-    const fetchPayrollData = async () => {
+    const fetchPayrollData = async (forceRefresh = false) => {
+        const reqId = ++fetchRequestIdRef.current;
         // Future months: attendance hasn't occurred, so skip all calculations/queries
         if (isFutureMonth) {
             setSalaryData(prev => ({ headers: prev.headers, rows: [] }));
@@ -338,17 +341,113 @@ const Payroll = () => {
         setLoading(true);
         setError(null);
         try {
-            // 1. Fetch employees and users table from Supabase
-            const [{ data: dbEmployees, error: empError }, { data: dbUsers, error: usersError }] = await Promise.all([
+            const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+            const totalDays = 30; // Every employee has fixed monthly Total days = 30
+            const startDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
+            const endDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
+            const monthStr = monthNames[selectedMonth - 1];
+
+            const fetchAllPages = async (buildQuery, pageSize = 1000) => {
+                const rows = [];
+                let page = 0;
+                while (true) {
+                    if (reqId !== fetchRequestIdRef.current) return rows;
+                    const { data, error } = await buildQuery().range(page * pageSize, (page + 1) * pageSize - 1);
+                    if (error) throw error;
+                    if (!data || data.length === 0) break;
+                    rows.push(...data);
+                    if (data.length < pageSize) break;
+                    page++;
+                }
+                return rows;
+            };
+
+            const masterPromise = (!forceRefresh && masterDataCacheRef.current)
+                ? Promise.resolve(masterDataCacheRef.current)
+                : Promise.all([
+                    supabase.from('hr_management_employees').select('*'),
+                    supabase.from('users').select('employee_id, emp_id, user_name, username, status, is_active')
+                ]).then(([{ data: dbEmployees, error: empError }, { data: dbUsers, error: usersError }]) => {
+                    if (empError) throw empError;
+                    if (usersError) console.warn('Could not fetch users in Payroll:', usersError);
+                    const master = { dbEmployees: dbEmployees || [], dbUsers: dbUsers || [] };
+                    masterDataCacheRef.current = master;
+                    return master;
+                });
+
+            const logsPromise = fetchAllPages(() =>
                 supabase
-                    .from('hr_management_employees')
-                    .select('*'),
+                    .from('hr_management_attendance_logs')
+                    .select('employee_id, employee_name, status, attendance_date')
+                    .gte('attendance_date', startDateStr)
+                    .lte('attendance_date', endDateStr)
+                    .order('attendance_date', { ascending: true })
+                    .order('id', { ascending: true })
+            );
+
+            const rostersPromise = fetchAllPages(() =>
                 supabase
-                    .from('users')
-                    .select('*')
+                    .from('hr_management_shift_roster')
+                    .select('employee_id, date, shift_type')
+                    .gte('date', startDateStr)
+                    .lte('date', endDateStr)
+                    .order('date', { ascending: true })
+                    .order('id', { ascending: true })
+            );
+
+            const holidaysPromise = supabase
+                .from('holidays')
+                .select('holiday_date')
+                .gte('holiday_date', startDateStr)
+                .lte('holiday_date', endDateStr)
+                .then(res => res)
+                .catch(err => ({ data: [], error: err }));
+
+            const advancesPromise = supabase
+                .from('hr_management_advance_requests')
+                .select('id, employee_id, status, type, created_at, starting_month, amount, monthly_deduction, approved_amount, approved_monthly_deduction, remaining_amount')
+                .then(res => res)
+                .catch(err => ({ data: [], error: err }));
+
+            const leavesPromise = supabase
+                .from('hr_management_leaves')
+                .select('employee_id, from_date, to_date, leave_type, is_payable, status')
+                .eq('status', 'Approved')
+                .gte('to_date', startDateStr)
+                .lte('from_date', endDateStr)
+                .then(res => res)
+                .catch(err => ({ data: [], error: err }));
+
+            const payrollPromise = supabase
+                .from('hr_management_payroll')
+                .select('*')
+                .eq('year', selectedYear)
+                .eq('month', monthStr)
+                .then(res => res)
+                .catch(err => ({ data: [], error: err }));
+
+            // Run all independent queries in parallel
+            const [
+                { dbEmployees, dbUsers },
+                dbLogs,
+                dbRosters,
+                holidaysRes,
+                advancesRes,
+                leavesRes,
+                payrollRes
+            ] = await Promise.all([
+                masterPromise,
+                logsPromise,
+                rostersPromise,
+                holidaysPromise,
+                advancesPromise,
+                leavesPromise,
+                payrollPromise
             ]);
 
-            if (empError) throw empError;
+            if (reqId !== fetchRequestIdRef.current) return;
+
+            const dbHolidays = (!holidaysRes?.error && holidaysRes?.data) ? holidaysRes.data : [];
 
             // Build inactive lookups strictly based on Master Settings (users table)
             // Master Settings Active/Inactive control uses the `status` column ('active' / 'inactive')
@@ -407,11 +506,6 @@ const Payroll = () => {
             });
             setEmpPhotoMap(photoMap);
 
-            const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
-            const totalDays = 30; // Every employee has fixed monthly Total days = 30
-            const startDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-01`;
-            const endDateStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(daysInMonth).padStart(2, '0')}`;
-
             // Filter out inactive employees and employees who joined after the selected month
             const activeEmployees = (dbEmployees || []).filter(emp => {
                 const details = emp.HR_SYSTEM_employee_data || {};
@@ -431,82 +525,6 @@ const Payroll = () => {
                 }
                 return true;
             });
-
-            // 2. Fetch daily logs for the month to find matched and unmatched employee stats using pagination
-
-            let dbLogs = [];
-            let logPage = 0;
-            const logPageSize = 1000;
-            let hasMoreLogs = true;
-
-            while (hasMoreLogs) {
-                const { data, error: logsError } = await supabase
-                    .from('hr_management_attendance_logs')
-                    .select('employee_id, employee_name, status, attendance_date')
-                    .gte('attendance_date', startDateStr)
-                    .lte('attendance_date', endDateStr)
-                    .order('attendance_date', { ascending: true })
-                    .order('id', { ascending: true })
-                    .range(logPage * logPageSize, (logPage + 1) * logPageSize - 1);
-
-                if (logsError) throw logsError;
-
-                if (data && data.length > 0) {
-                    dbLogs = [...dbLogs, ...data];
-                    if (data.length < logPageSize) {
-                        hasMoreLogs = false;
-                    } else {
-                        logPage++;
-                    }
-                } else {
-                    hasMoreLogs = false;
-                }
-            }
-
-            // Fetch roster entries for the month using pagination
-            let dbRosters = [];
-            let rosterPage = 0;
-            const rosterPageSize = 1000;
-            let hasMoreRosters = true;
-
-            while (hasMoreRosters) {
-                const { data, error: rosterErr } = await supabase
-                    .from('hr_management_shift_roster')
-                    .select('employee_id, date, shift_type')
-                    .gte('date', startDateStr)
-                    .lte('date', endDateStr)
-                    .order('date', { ascending: true })
-                    .order('id', { ascending: true })
-                    .range(rosterPage * rosterPageSize, (rosterPage + 1) * rosterPageSize - 1);
-
-                if (rosterErr) throw rosterErr;
-
-                if (data && data.length > 0) {
-                    dbRosters = [...dbRosters, ...data];
-                    if (data.length < rosterPageSize) {
-                        hasMoreRosters = false;
-                    } else {
-                        rosterPage++;
-                    }
-                } else {
-                    hasMoreRosters = false;
-                }
-            }
-
-            // Fetch company holidays from public.holidays for the month
-            let dbHolidays = [];
-            try {
-                const { data: hData, error: hErr } = await supabase
-                    .from('holidays')
-                    .select('*')
-                    .gte('holiday_date', startDateStr)
-                    .lte('holiday_date', endDateStr);
-                if (!hErr && hData) {
-                    dbHolidays = hData;
-                }
-            } catch (err) {
-                console.warn('Could not fetch holidays in Payroll:', err);
-            }
 
             const holidayDates = new Set((dbHolidays || []).map(h => (h.holiday_date || '').trim()).filter(Boolean));
 
@@ -824,10 +842,7 @@ const Payroll = () => {
             // 3. Fetch advances from Supabase advance_requests table
             const advanceMap = {};
             try {
-                const { data: dbAdvances, error: advError } = await supabase
-                    .from('hr_management_advance_requests')
-                    .select('id, employee_id, status, type, created_at, starting_month, amount, monthly_deduction, approved_amount, approved_monthly_deduction, remaining_amount');
-
+                const { data: dbAdvances, error: advError } = advancesRes || {};
                 if (advError) throw advError;
 
                 (dbAdvances || []).forEach(adv => {
@@ -865,12 +880,7 @@ const Payroll = () => {
             // 3a. Fetch approved payable leaves from Supabase hr_management_leaves table
             const payableLeavesMap = {};
             try {
-                const { data: dbLeaves, error: leavesError } = await supabase
-                    .from('hr_management_leaves')
-                    .select('employee_id, from_date, to_date, leave_type, is_payable, status')
-                    .eq('status', 'Approved')
-                    .gte('to_date', startDateStr)
-                    .lte('from_date', endDateStr);
+                const { data: dbLeaves, error: leavesError } = leavesRes || {};
 
                 if (!leavesError && dbLeaves) {
                     dbLeaves.forEach(leave => {
@@ -909,12 +919,7 @@ const Payroll = () => {
             // 3b. Fetch saved payroll overrides from Supabase
             const payrollMap = {};
             try {
-                const monthStr = monthNames[selectedMonth - 1];
-                const { data: dbPayroll, error: payrollError } = await supabase
-                    .from('hr_management_payroll')
-                    .select('*')
-                    .eq('year', selectedYear)
-                    .eq('month', monthStr);
+                const { data: dbPayroll, error: payrollError } = payrollRes || {};
 
                 if (payrollError) throw payrollError;
 
@@ -1147,6 +1152,7 @@ const Payroll = () => {
             const allSalaryRows = [...activeSalaryVerifiedRows, ...activeSalaryUnmatchedRows];
             const allHoldRows = [...holdVerifiedRows, ...holdUnmatchedRows];
 
+            if (reqId !== fetchRequestIdRef.current) return;
             const salaryHeaders = headers.filter(h => h !== 'Action');
             setSalaryData({ headers: salaryHeaders, rows: allSalaryRows });
             setHoldData({ headers: salaryHeaders, rows: allHoldRows });
@@ -1154,10 +1160,13 @@ const Payroll = () => {
             // Payroll changed -> payout history may be stale; force reload next time it's opened
             loadedKeysRef.current.history = null;
         } catch (err) {
+            if (reqId !== fetchRequestIdRef.current) return;
             setError("Failed to fetch payroll: " + err.message);
             console.error(err);
         } finally {
-            setLoading(false);
+            if (reqId === fetchRequestIdRef.current) {
+                setLoading(false);
+            }
         }
     };
 
@@ -1227,6 +1236,7 @@ const Payroll = () => {
 
     // Fetch payout history from Supabase hr_management_payroll table
     const fetchHistoryData = async () => {
+        const reqId = ++fetchRequestIdRef.current;
         setLoading(true);
         setError(null);
         try {
@@ -1336,13 +1346,17 @@ const Payroll = () => {
                 ];
             });
 
+            if (reqId !== fetchRequestIdRef.current) return;
             setHistoryData({ headers, rows });
             loadedKeysRef.current.history = `${selectedYear}-${selectedMonth}`;
         } catch (err) {
+            if (reqId !== fetchRequestIdRef.current) return;
             setError("Failed to fetch history records: " + err.message);
             console.error(err);
         } finally {
-            setLoading(false);
+            if (reqId === fetchRequestIdRef.current) {
+                setLoading(false);
+            }
         }
     };
 
@@ -1950,7 +1964,7 @@ const Payroll = () => {
                     </button>
                     {(activeTab === 'salary' || activeTab === 'hold') && (
                         <button
-                            onClick={fetchPayrollData}
+                            onClick={() => fetchPayrollData(true)}
                             disabled={loading}
                             className="flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-[11px] !rounded-lg shadow-2xs transition-all cursor-pointer disabled:opacity-50"
                             title="Refresh latest attendance and advance updates"
@@ -2076,7 +2090,8 @@ const Payroll = () => {
                         <input
                             type="text"
                             placeholder="Search employee, ID, shop..."
-                            className="w-full h-8 pl-8 pr-7 bg-slate-50/80 hover:bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium"
+                            disabled={loading}
+                            className="w-full h-8 pl-8 pr-7 bg-slate-50/80 hover:bg-slate-50 border border-slate-200 rounded-lg text-[11px] text-slate-800 placeholder:text-slate-400 focus:bg-white focus:outline-none focus:ring-1 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all font-medium disabled:opacity-50 disabled:cursor-not-allowed"
                             value={searchTerm}
                             onChange={(e) => setSearchTerm(e.target.value)}
                         />
@@ -2253,7 +2268,7 @@ const Payroll = () => {
                     <p className="text-red-700 font-semibold text-xs mb-1">Failed to load payroll data</p>
                     <p className="text-red-500 text-[11px] mb-3">{error}</p>
                     <button
-                        onClick={() => activeTab === 'salary' ? fetchPayrollData() : fetchHistoryData()}
+                        onClick={() => activeTab === 'salary' ? fetchPayrollData(true) : fetchHistoryData()}
                         className="px-3.5 py-1.5 bg-red-600 text-white rounded-lg text-xs hover:bg-red-700 transition-colors font-bold shadow-2xs cursor-pointer"
                     >
                         Retry Query
@@ -2639,8 +2654,25 @@ const Payroll = () => {
                                                 <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400">
                                                     <HelpCircle size={20} />
                                                 </div>
-                                                <p className="font-bold text-slate-700 text-xs">No payroll records found</p>
-                                                <p className="text-[11px] text-slate-400">Try modifying search filters, month selection or verify database records</p>
+                                                <p className="font-bold text-slate-700 text-xs">
+                                                    {currentDataSet.rows?.length === 0 && activeTab === 'salary' && !isFutureMonth
+                                                        ? 'No unpaid payroll records for this month'
+                                                        : 'No payroll records found'}
+                                                </p>
+                                                <p className="text-[11px] text-slate-400">
+                                                    {currentDataSet.rows?.length === 0 && activeTab === 'salary' && !isFutureMonth
+                                                        ? 'All staff for this month may already be marked paid in Payment History or moved to Hold Tab'
+                                                        : 'Try modifying search filters, month selection or verify database records'}
+                                                </p>
+                                                {(searchTerm || selectedShop !== 'ALL') && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => { setSearchTerm(''); setSelectedShop('ALL'); setCurrentPage(1); }}
+                                                        className="mt-1 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors cursor-pointer"
+                                                    >
+                                                        Clear filters
+                                                    </button>
+                                                )}
                                             </div>
                                         </td>
                                     </tr>
