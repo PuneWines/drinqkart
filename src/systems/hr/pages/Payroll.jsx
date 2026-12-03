@@ -362,17 +362,24 @@ const Payroll = () => {
                 return rows;
             };
 
-            const masterPromise = (!forceRefresh && masterDataCacheRef.current)
+            const employeesPromise = (!forceRefresh && masterDataCacheRef.current)
                 ? Promise.resolve(masterDataCacheRef.current)
-                : Promise.all([
-                    supabase.from('hr_management_employees').select('*'),
-                    supabase.from('users').select('employee_id, emp_id, user_name, username, status, is_active')
-                ]).then(([{ data: dbEmployees, error: empError }, { data: dbUsers, error: usersError }]) => {
-                    if (empError) throw empError;
-                    if (usersError) console.warn('Could not fetch users in Payroll:', usersError);
-                    const master = { dbEmployees: dbEmployees || [], dbUsers: dbUsers || [] };
-                    masterDataCacheRef.current = master;
-                    return master;
+                : supabase.from('hr_management_employees').select('*').then(({ data, error }) => {
+                    if (error) throw error;
+                    const list = data || [];
+                    masterDataCacheRef.current = list;
+                    return list;
+                });
+
+            const usersPromise = supabase
+                .from('users')
+                .select('employee_id, user_name, status')
+                .then(({ data, error }) => {
+                    if (error) {
+                        console.warn('Could not fetch users in Payroll:', error);
+                        return [];
+                    }
+                    return data || [];
                 });
 
             const logsPromise = fetchAllPages(() =>
@@ -428,7 +435,8 @@ const Payroll = () => {
 
             // Run all independent queries in parallel
             const [
-                { dbEmployees, dbUsers },
+                dbEmployees,
+                dbUsers,
                 dbLogs,
                 dbRosters,
                 holidaysRes,
@@ -436,7 +444,8 @@ const Payroll = () => {
                 leavesRes,
                 payrollRes
             ] = await Promise.all([
-                masterPromise,
+                employeesPromise,
+                usersPromise,
                 logsPromise,
                 rostersPromise,
                 holidaysPromise,
