@@ -1,5 +1,5 @@
 import React, { useState, useEffect } from 'react';
-import { X, ChevronLeft, ChevronRight, Loader2 } from 'lucide-react';
+import { X, ChevronLeft, ChevronRight, Loader2, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isLeavePayable } from '../utils/leavePayable';
 
@@ -559,6 +559,137 @@ export default function EmployeeOverviewModal({
   const rawDoj = activeEmp?.date_of_joining || activeEmp?.doj || activeEmp?.joining_date;
   const empDojStr = parseDojToYYYYMMDD(rawDoj);
 
+  // Export the Timecard tab (stat cards + day table) as a PDF
+  async function handleExportTimecardPdf() {
+    const { jsPDF } = await import('jspdf');
+    const autoTable = (await import('jspdf-autotable')).default;
+
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'pt', format: 'a4' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const margin = 28;
+    const monthLabel = `${monthNames[modalMonth.getMonth()]} ${modalMonth.getFullYear()}`;
+
+    // Header
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(15);
+    doc.setTextColor(30, 27, 75);
+    doc.text(String(empName), margin, 34);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9);
+    doc.setTextColor(100, 116, 139);
+    doc.text(`ID: ${empId}  |  ${empDesignation}  |  ${empStore}`, margin, 48);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(11);
+    doc.setTextColor(30, 27, 75);
+    doc.text(`Timecard - ${monthLabel}`, pageW - margin, 34, { align: 'right' });
+
+    // Stat cards (8 across)
+    const stats = [
+      ['Working Days', workingDaysCount, [241, 245, 249], [51, 65, 85]],
+      ['Payable Days', totalPayableDays, [207, 250, 254], [14, 116, 144]],
+      ['Present', totalPresent, [209, 250, 229], [4, 120, 87]],
+      ['Half Day', totalHalfDay, [254, 249, 195], [161, 98, 7]],
+      ['Absent', totalAbsent, [254, 226, 226], [185, 28, 28]],
+      ['Late Days', totalLate, [254, 243, 199], [180, 83, 9]],
+      ['Total Work Hours', totalWorkFormatted, [224, 231, 255], [67, 56, 202]],
+      ['Avg Daily Hours', `${avgWorkHrsDec}h`, [243, 232, 255], [126, 34, 206]],
+    ];
+    const gap = 6;
+    const cardW = (pageW - margin * 2 - gap * (stats.length - 1)) / stats.length;
+    const cardY = 60;
+    const cardH = 38;
+    stats.forEach(([label, value, bg, fg], i) => {
+      const x = margin + i * (cardW + gap);
+      doc.setFillColor(...bg);
+      doc.roundedRect(x, cardY, cardW, cardH, 5, 5, 'F');
+      doc.setFont('helvetica', 'normal');
+      doc.setFontSize(7);
+      doc.setTextColor(...fg);
+      doc.text(label.toUpperCase(), x + cardW / 2, cardY + 14, { align: 'center' });
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(12);
+      doc.text(String(value), x + cardW / 2, cardY + 30, { align: 'center' });
+    });
+
+    // Table rows (mirrors the on-screen Timecard table, emoji stripped for PDF fonts)
+    const statusCode = (row) => {
+      const s = row.status;
+      if (row.isBeforeJoining) return 'Not Joined';
+      if (s === 'HOLIDAY' || s === 'Holiday') return 'HOLIDAY';
+      if (s === 'Present') return 'P';
+      if (s === 'Late') return 'L';
+      if (['Half Day', 'HD', 'H'].includes(s)) return 'HD';
+      if (s === 'Weekly Off' || s === 'WO') return 'WO';
+      if (s === 'Day Off' || s === 'DO') return 'DO';
+      if (s === 'On Leave' || s === 'Leave') return row.leaveUnpaid ? 'LP' : 'Leave';
+      return 'A';
+    };
+    const statusColors = {
+      P: [4, 120, 87], L: [180, 83, 9], HD: [161, 98, 7], WO: [67, 56, 202], DO: [75, 85, 99],
+      Leave: [3, 105, 161], LP: [185, 28, 28], A: [185, 28, 28], HOLIDAY: [126, 34, 206], 'Not Joined': [148, 163, 184],
+    };
+
+    const body = dayRows.map((row) => {
+      const date = `${String(row.dayNum).padStart(2, '0')} ${monthNames[pMonthIdx].substring(0, 3)}`;
+      if (row.isBeforeJoining) {
+        return [date, row.dayName, { content: 'Employee not yet joined', colSpan: 7, styles: { halign: 'center', textColor: [148, 163, 184] } }, '-', 'Not Joined'];
+      }
+      const hasPunch = row.hasValidWorkingPunch;
+      const isHoliday = row.status === 'HOLIDAY' || row.status === 'Holiday';
+      const isWO = row.status === 'Weekly Off' || row.status === 'WO';
+      const isDO = row.status === 'Day Off' || row.status === 'DO';
+      let inOutLunch;
+      if (isHoliday && !hasPunch) inOutLunch = [{ content: row.holidayName || 'Holiday', colSpan: 3, styles: { halign: 'center', fontStyle: 'bold' } }];
+      else if (isWO && !hasPunch) inOutLunch = [{ content: 'Weekly Off', colSpan: 3, styles: { halign: 'center', fontStyle: 'bold' } }];
+      else if (isDO && !hasPunch) inOutLunch = [{ content: 'Day Off', colSpan: 3, styles: { halign: 'center', fontStyle: 'bold' } }];
+      else inOutLunch = [row.inTimeFormatted || '-', row.outTimeFormatted || '-', row.lunchStr || '-'];
+      return [
+        date,
+        row.dayName,
+        row.hasRoster ? row.shiftName : 'Roster Not Available',
+        resolvePunchedStore(row.attendance) || '-',
+        `${row.scheduledStartStr} - ${row.scheduledEndStr}`,
+        ...inOutLunch,
+        row.workHrsStr,
+        row.lateMins > 0 ? `${row.lateMins}m` : '-',
+        statusCode(row),
+      ];
+    });
+
+    autoTable(doc, {
+      startY: cardY + cardH + 14,
+      head: [['Date', 'Day', 'Roster / Shift', 'Punched Location', 'Scheduled', 'In Time', 'Out Time', 'Lunch', 'Work Hours', 'Late', 'Status']],
+      body,
+      theme: 'grid',
+      margin: { left: margin, right: margin, bottom: 30 },
+      styles: { fontSize: 7.5, cellPadding: 3, lineColor: [226, 232, 240], lineWidth: 0.4, textColor: [30, 41, 59], valign: 'middle' },
+      headStyles: { fillColor: [30, 27, 75], textColor: 255, fontSize: 7.5, halign: 'center' },
+      columnStyles: {
+        0: { fontStyle: 'bold' }, 2: { halign: 'left' }, 3: { halign: 'left' },
+        4: { halign: 'center' }, 5: { halign: 'center' }, 6: { halign: 'center' }, 7: { halign: 'center' },
+        8: { halign: 'center', fontStyle: 'bold' }, 9: { halign: 'center' }, 10: { halign: 'center', fontStyle: 'bold' },
+      },
+      didParseCell: (data) => {
+        if (data.section !== 'body') return;
+        if (data.column.index === 10) {
+          const c = statusColors[data.cell.raw];
+          if (c) data.cell.styles.textColor = c;
+        }
+      },
+      didDrawPage: () => {
+        const h = doc.internal.pageSize.getHeight();
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7);
+        doc.setTextColor(148, 163, 184);
+        doc.text(`Generated on ${new Date().toLocaleString()}`, margin, h - 14);
+        doc.text(`Page ${doc.internal.getCurrentPageInfo().pageNumber}`, pageW - margin, h - 14, { align: 'right' });
+      },
+    });
+
+    const safeName = String(empName).replace(/[^\w\-]+/g, '_');
+    doc.save(`${safeName}_${monthNames[modalMonth.getMonth()]}-${modalMonth.getFullYear()}.pdf`);
+  }
+
   // Build month day rows
   const pYear = modalMonth.getFullYear();
   const pMonthIdx = modalMonth.getMonth();
@@ -932,6 +1063,17 @@ export default function EmployeeOverviewModal({
                   <ChevronRight size={14} />
                 </button>
               </div>
+
+              {activeTab === 'timecard' && (
+                <button
+                  onClick={handleExportTimecardPdf}
+                  disabled={loading}
+                  className="flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-xl bg-emerald-500 hover:bg-emerald-400 text-white shadow-md transition-all cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  title="Export Timecard as PDF"
+                >
+                  <Download size={14} /> Export PDF
+                </button>
+              )}
 
               <div className="flex bg-white/10 p-1 rounded-xl border border-white/10">
                 <button
