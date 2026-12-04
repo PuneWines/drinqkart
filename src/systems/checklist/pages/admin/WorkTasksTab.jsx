@@ -485,12 +485,7 @@ const WorkTasksTab = ({
         ];
       }
     } else {
-      return [
-        ...baseHeaders,
-        { id: "status", label: "Status" },
-        { id: "manager_status", label: "Manager Approval" },
-        { id: "admin_status", label: "Admin / HOD Approval" }
-      ];
+      return [...baseHeaders, { id: "status", label: "Status" }];
     }
   }, [showHistory, userRole]);
 

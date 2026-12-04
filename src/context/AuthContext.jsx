@@ -13,16 +13,20 @@ export const useAuth = () => useContext(AuthContext);
 const STORAGE_KEY = "drinqkart_user";
 
 const issueSessionCookie = async (userId) => {
-  if (!userId) return;
+  if (!userId) return null;
   try {
-    await fetch("/api/auth/session", {
+    const res = await fetch("/api/auth/session", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       credentials: "include",
       body: JSON.stringify({ userId }),
     });
+    if (!res.ok) return null;
+    const data = await res.json();
+    return data?.user || null;
   } catch (e) {
     console.warn("Failed to issue session cookie:", e);
+    return null;
   }
 };
 
@@ -611,10 +615,11 @@ export const AuthProvider = ({ children }) => {
         };
       }
 
-      const { password: _pwd, token: _tok, session_token: _stok, ...safeUserObj } = userObj;
+      const serverUser = await issueSessionCookie(userObj.id);
+      const mergedUser = { ...userObj, ...(serverUser || {}), system: "checklist" };
+      const { password: _pwd, token: _tok, session_token: _stok, ...safeUserObj } = mergedUser;
       localStorage.setItem(STORAGE_KEY, JSON.stringify(safeUserObj));
       syncSubsystemSessions(safeUserObj);
-      await issueSessionCookie(safeUserObj.id);
       setUser(safeUserObj);
       return { success: true, redirect: "/dashboard/admin" };
     } else if (checklistRes.isInactive) {
@@ -670,10 +675,11 @@ export const AuthProvider = ({ children }) => {
           };
         }
 
-        const { password: _pwd, token: _tok, session_token: _stok, ...safeUserObj } = userObj;
+        const serverUser = await issueSessionCookie(userObj.id);
+        const mergedUser = { ...userObj, ...(serverUser || {}), system: "checklist" };
+        const { password: _pwd, token: _tok, session_token: _stok, ...safeUserObj } = mergedUser;
         localStorage.setItem(STORAGE_KEY, JSON.stringify(safeUserObj));
         syncSubsystemSessions(safeUserObj);
-        await issueSessionCookie(safeUserObj.id);
         setUser(safeUserObj);
         return { success: true, redirect: "/dashboard/admin" };
       } else if (fallbackChecklistRes && fallbackChecklistRes.isInactive) {

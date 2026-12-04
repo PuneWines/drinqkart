@@ -78,7 +78,7 @@ export default function CounterManagement({ readOnly = false }) {
     setDeletingId(id);
     try {
       const { error } = await supabase
-        .from('master_counter')
+        .from('master__counter')
         .delete()
         .eq('id', id);
 
