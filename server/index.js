@@ -200,7 +200,9 @@ const isAllowedPreLoginSupabaseRequest = (req, subPath) => {
       params.has("po_number") ||
       params.has("vendor_name") ||
       params.has("transporter_name") ||
+      params.has("transporter_number") ||
       params.has("receiver_name") ||
+      params.has("receiver_number") ||
       params.has("or")
     ) {
       return true;
