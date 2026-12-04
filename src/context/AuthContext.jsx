@@ -1,6 +1,7 @@
 import { createContext, useState, useContext, useEffect } from "react";
 import { supabase } from "../lib/supabase";
-import { getUserAssignedShops, parseAccessStrings } from "../utils/permissionUtils";
+import { getUserAssignedShops, parseAccessStrings, isUserSuperadmin } from "../utils/permissionUtils";
+import { getVisibleSystems } from "../layout/systemsConfig";
 
 const AuthContext = createContext();
 
@@ -189,7 +190,7 @@ export const parseChecklistAllowedPages = (userData) => {
       let parsed = JSON.parse(rawMasterAccess);
       while (typeof parsed === "string") parsed = JSON.parse(parsed);
       rawMasterAccess = parsed;
-    } catch (e) {}
+    } catch (e) { }
   }
 
   if (Array.isArray(rawMasterAccess) && rawMasterAccess.length > 0) {
@@ -209,7 +210,7 @@ export const parseChecklistAllowedPages = (userData) => {
         let parsed = JSON.parse(rawPageAccess);
         while (typeof parsed === "string") parsed = JSON.parse(parsed);
         rawPageAccess = parsed;
-      } catch (e) {}
+      } catch (e) { }
     }
     if (Array.isArray(rawPageAccess)) {
       rawPageAccess.forEach(processEntry);
@@ -279,26 +280,26 @@ const syncSubsystemSessions = (userObj) => {
       userObj.page_access ||
       (isElevated
         ? [
-            "entry_dashboard",
-            "entry_purchases",
-            "entry_closing",
-            "entry_cashtally",
-            "ledger_table",
-            "ledger_reports",
-            "ledger_purchases",
-            "ledger_sales",
-            "ledger_closing",
-            "manager_report",
-            "master_items",
-            "master_vendors",
-            "users_management",
-          ]
+          "entry_dashboard",
+          "entry_purchases",
+          "entry_closing",
+          "entry_cashtally",
+          "ledger_table",
+          "ledger_reports",
+          "ledger_purchases",
+          "ledger_sales",
+          "ledger_closing",
+          "manager_report",
+          "master_items",
+          "master_vendors",
+          "users_management",
+        ]
         : [
-            "entry_dashboard",
-            "entry_purchases",
-            "entry_closing",
-            "entry_cashtally",
-          ]),
+          "entry_dashboard",
+          "entry_purchases",
+          "entry_closing",
+          "entry_cashtally",
+        ]),
     created_at: userObj.created_at || new Date().toISOString(),
   };
   localStorage.setItem(
@@ -322,13 +323,13 @@ const syncSubsystemSessions = (userObj) => {
         return userObj.master_user_system_page_access
           ? []
           : [
-              "Dashboard",
-              "Petty Cash Form",
-              "Cash Tally - Counter 1",
-              "Cash Tally - Counter 2",
-              "Cash Tally - Counter 3",
-              "Reports",
-            ];
+            "Dashboard",
+            "Petty Cash Form",
+            "Cash Tally - Counter 1",
+            "Cash Tally - Counter 2",
+            "Cash Tally - Counter 3",
+            "Reports",
+          ];
       })(),
       shops:
         isSuperadmin
@@ -544,34 +545,6 @@ export const AuthProvider = ({ children }) => {
             return { success: false, isInactive: true };
           }
 
-          // Fetch latest master_user_system_page_access, counter_access & status directly from users table
-          try {
-            const { data: dbUser } = await supabase
-              .from("users")
-              .select("master_user_system_page_access, status, counter_access, employee_id")
-              .eq("id", userObj.id)
-              .maybeSingle();
-
-            if (dbUser) {
-              const latestStatus = (dbUser.status || "active").toLowerCase().trim();
-              if (latestStatus !== "active") {
-                return { success: false, isInactive: true };
-              }
-              if (dbUser.employee_id) {
-                userObj.employee_id = dbUser.employee_id;
-              }
-              if (dbUser.master_user_system_page_access) {
-                userObj.master_user_system_page_access =
-                  dbUser.master_user_system_page_access;
-              }
-              if (dbUser.counter_access) {
-                userObj.counter_access = dbUser.counter_access;
-              }
-            }
-          } catch (e) {
-            console.error("Master access fetch error:", e);
-          }
-
           return { success: true, user: userObj };
         }
       }
@@ -621,7 +594,11 @@ export const AuthProvider = ({ children }) => {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(safeUserObj));
       syncSubsystemSessions(safeUserObj);
       setUser(safeUserObj);
-      return { success: true, redirect: "/dashboard/admin" };
+      const visibleSystems = isUserSuperadmin(safeUserObj) ? null : getVisibleSystems(safeUserObj);
+      const redirect = (!visibleSystems || visibleSystems.some((s) => s.id === "checklist"))
+        ? "/dashboard/admin"
+        : (visibleSystems[0]?.subtabs?.find((st) => st.to && st.type !== "header")?.to || "/systems/profile");
+      return { success: true, redirect };
     } else if (checklistRes.isInactive) {
       return {
         success: false,
@@ -681,7 +658,11 @@ export const AuthProvider = ({ children }) => {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(safeUserObj));
         syncSubsystemSessions(safeUserObj);
         setUser(safeUserObj);
-        return { success: true, redirect: "/dashboard/admin" };
+        const visibleSystems = isUserSuperadmin(safeUserObj) ? null : getVisibleSystems(safeUserObj);
+        const redirect = (!visibleSystems || visibleSystems.some((s) => s.id === "checklist"))
+          ? "/dashboard/admin"
+          : (visibleSystems[0]?.subtabs?.find((st) => st.to && st.type !== "header")?.to || "/systems/profile");
+        return { success: true, redirect };
       } else if (fallbackChecklistRes && fallbackChecklistRes.isInactive) {
         return {
           success: false,

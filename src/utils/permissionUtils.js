@@ -329,7 +329,7 @@ export const hasSystemAccess = (user, systemId) => {
   ];
 
   // If no custom masterAccessList configured at all (legacy account):
-  if (!isMasterConfigured || (masterAccessList.length === 0 && rawMaster === null)) {
+  if (!isMasterConfigured || masterAccessList.length === 0) {
     if (userRole === 'admin' || userRole === 'hod') return true;
     if (systemId === 'checklist') return true;
     const legacyPages = [

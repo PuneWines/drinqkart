@@ -61,8 +61,9 @@ const ConsoleRoute = ({ children, systemId }) => {
   // Centralized apex authority check for Superadmin
   const isSuperadmin = isUserSuperadmin(user);
 
+  const isProfileRoute = location.pathname.startsWith('/systems/profile');
   const activeSys = getActiveSystem(systems, location.pathname);
-  const targetSysId = systemId || activeSys?.id;
+  const targetSysId = isProfileRoute ? null : (systemId || activeSys?.id);
 
   if (targetSysId && !isSuperadmin) {
     const visibleSystems = getVisibleSystems(user);
@@ -72,7 +73,9 @@ const ConsoleRoute = ({ children, systemId }) => {
       const fallbackRoute =
         visibleSystems[0]?.subtabs?.find((st) => st.to && st.type !== 'header')?.to ||
         '/systems/profile';
-      return <Navigate to={fallbackRoute} replace />;
+      if (fallbackRoute !== location.pathname) {
+        return <Navigate to={fallbackRoute} replace />;
+      }
     }
   }
 
@@ -151,7 +154,25 @@ const AppLayout = () => {
           <Route path="/receiver-portal/:receiverId" element={<ReceiverPortal />} />
           <Route
             path="/login"
-            element={user ? <Navigate to="/dashboard/admin" replace /> : <Login />}
+            element={
+              user ? (
+                <Navigate
+                  to={
+                    isUserSuperadmin(user)
+                      ? '/dashboard/admin'
+                      : (() => {
+                          const vis = getVisibleSystems(user);
+                          return vis.some((s) => s.id === 'checklist')
+                            ? '/dashboard/admin'
+                            : (vis[0]?.subtabs?.find((st) => st.to && st.type !== 'header')?.to || '/systems/profile');
+                        })()
+                  }
+                  replace
+                />
+              ) : (
+                <Login />
+              )
+            }
           />
 
           {/* --- Checklist (source-of-truth system, native /dashboard/* URLs) --- */}
