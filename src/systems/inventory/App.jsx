@@ -84,7 +84,7 @@ function App() {
     if (currentUser) {
       const allowed = currentUser.page_access || [];
       const userRole = (currentUser.role || (typeof localStorage !== 'undefined' ? localStorage.getItem('role') || localStorage.getItem('currentUserRole') : '') || '').toLowerCase().trim();
-      const isMasterAdmin = userRole === 'superadmin' || userRole === 'masteradmin';
+      const isMasterAdmin = userRole === 'superadmin' || userRole === 'masteradmin' || userRole === 'admin' || userRole === 'hod';
 
       let masterAccessList = [];
       try {
