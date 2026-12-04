@@ -443,7 +443,7 @@ export default function MasterManagement({ currentUser }) {
               </svg>
               <span className="text-xs font-semibold uppercase tracking-wider">Syncing database entries...</span>
             </div>
-          ) : activeTab === 'items' && currentUser?.page_access?.includes('master_items') ? (
+          ) : activeTab === 'items' && isMasterItemsAllowed ? (
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50 text-slate-600 text-xs font-bold uppercase tracking-wider">
                 <tr>
@@ -508,7 +508,7 @@ export default function MasterManagement({ currentUser }) {
                 )}
               </tbody>
             </table>
-          ) : activeTab === 'vendors' && currentUser?.page_access?.includes('master_vendors') ? (
+          ) : activeTab === 'vendors' && isVendorsAllowed ? (
             <table className="min-w-full divide-y divide-slate-200 text-left text-sm">
               <thead className="bg-slate-50 text-slate-600 text-xs font-bold uppercase tracking-wider">
                 <tr>

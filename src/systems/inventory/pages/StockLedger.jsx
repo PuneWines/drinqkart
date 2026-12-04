@@ -823,7 +823,7 @@ export default function StockLedger({ currentUser }) {
       )}
 
       {/* Tab Content */}
-      {activeTab === 'table' && currentUser?.page_access?.includes('ledger_table') ? (
+      {activeTab === 'table' && isTableAllowed ? (
         // Table View
         <div className="bg-white border border-slate-200 shadow-none overflow-hidden">
           <div className="px-6 py-5 border-b border-slate-200 flex items-center justify-between">
@@ -956,7 +956,7 @@ export default function StockLedger({ currentUser }) {
             </table>
           </div>
         </div>
-      ) : activeTab === 'reports' && currentUser?.page_access?.includes('ledger_reports') ? (
+      ) : activeTab === 'reports' && isReportsAllowed ? (
         // Reports View
         <div className="space-y-6">
           {/* Reports Sub-tabs */}
@@ -1209,19 +1209,19 @@ export default function StockLedger({ currentUser }) {
             </>
           )}
         </div>
-      ) : activeTab === 'purchases' && currentUser?.page_access?.includes('ledger_purchases') ? (
+      ) : activeTab === 'purchases' && isPurchasesAllowed ? (
         <div className="bg-white border border-slate-200 p-6 rounded-2xl">
           <PurchasedItems hideHeader={true} currentUser={currentUser} showActions={false} />
         </div>
-      ) : activeTab === 'sales' && currentUser?.page_access?.includes('ledger_sales') ? (
+      ) : activeTab === 'sales' && isSalesAllowed ? (
         <div className="bg-white border border-slate-200 p-6 rounded-2xl">
           <SaleHistory hideHeader={true} currentUser={currentUser} showActions={false} />
         </div>
-      ) : activeTab === 'closing' && currentUser?.page_access?.includes('ledger_closing') ? (
+      ) : activeTab === 'closing' && isClosingAllowed ? (
         <div className="bg-white border border-slate-200 p-6 rounded-2xl">
           <CurrentStockItems hideHeader={true} currentUser={currentUser} showActions={false} />
         </div>
-      ) : (activeTab === 'Inventory_manager_report' || activeTab === 'manager_report') && (currentUser?.page_access?.includes('manager_report') || currentUser?.page_access?.includes('Inventory_manager_report')) ? (
+      ) : (activeTab === 'Inventory_manager_report' || activeTab === 'manager_report') && isManagerReportAllowed ? (
         <div className="bg-white border border-slate-200 p-6 rounded-2xl">
           <ManagerReport currentUser={currentUser} />
         </div>
