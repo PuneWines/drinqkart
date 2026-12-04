@@ -423,7 +423,24 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     let active = true;
+    const isPublicPortalRoute =
+      typeof window !== "undefined" &&
+      [
+        "/confirm-po/",
+        "/transporter-confirmation/",
+        "/receiver-confirmation/",
+        "/vendor-portal/",
+        "/vendor/",
+        "/transporter-portal/",
+        "/receiver-portal/",
+        "/feedback",
+        "/trader-invoice-form",
+        "/register",
+        "/login",
+      ].some((prefix) => window.location.pathname.startsWith(prefix));
+
     const initCookieSession = async () => {
+      if (isPublicPortalRoute && !user?.id) return;
       try {
         const res = await fetch("/api/auth/me", { credentials: "include" });
         if (!active) return;

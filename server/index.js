@@ -151,24 +151,96 @@ const PRELOGIN_USERS_SAFE_COLS = new Set([
   "employee_id",
 ]);
 
+const PORTAL_PUBLIC_READ_TABLES = new Set([
+  "/rest/v1/purchase_vendors",
+  "/rest/v1/purchase_transporters",
+  "/rest/v1/purchase_receivers",
+  "/rest/v1/shop",
+  "/rest/v1/purchase_company_settings",
+]);
+
 const isAllowedPreLoginSupabaseRequest = (req, subPath) => {
   if (req.method === "OPTIONS") return true;
   const qIdx = subPath.indexOf("?");
   const pathOnly = qIdx === -1 ? subPath : subPath.slice(0, qIdx);
   const queryStr = qIdx === -1 ? "" : subPath.slice(qIdx + 1);
+  const params = new URLSearchParams(queryStr);
 
   if (req.method === "POST" && (pathOnly === "/rest/v1/rpc/secure_login" || pathOnly === "/functions/v1/auth-login")) {
     return true;
   }
 
   if (req.method === "GET" && pathOnly === "/rest/v1/users") {
-    const params = new URLSearchParams(queryStr);
     const selectParam = params.get("select") || "";
     const cols = selectParam.split(",").map((c) => c.trim()).filter(Boolean);
     const hasFilter = params.has("or") || params.has("user_name") || params.has("email_id") || params.has("employee_id");
     if (cols.length > 0 && hasFilter && cols.every((c) => PRELOGIN_USERS_SAFE_COLS.has(c))) {
       return true;
     }
+  }
+
+  // Public vendor / transporter / receiver actor tables & shop lookup
+  if (req.method === "GET" && PORTAL_PUBLIC_READ_TABLES.has(pathOnly)) {
+    return true;
+  }
+  if (
+    req.method === "PATCH" &&
+    (pathOnly === "/rest/v1/purchase_vendors" ||
+      pathOnly === "/rest/v1/purchase_transporters" ||
+      pathOnly === "/rest/v1/purchase_receivers") &&
+    params.has("id")
+  ) {
+    return true;
+  }
+
+  // Scoped PO & line-item reads/confirmation updates for vendor/transporter/receiver portals
+  if (req.method === "GET" && pathOnly === "/rest/v1/purchase_purchase_orders") {
+    if (
+      params.has("id") ||
+      params.has("po_number") ||
+      params.has("vendor_name") ||
+      params.has("transporter_name") ||
+      params.has("receiver_name") ||
+      params.has("or")
+    ) {
+      return true;
+    }
+  }
+  if (req.method === "PATCH" && pathOnly === "/rest/v1/purchase_purchase_orders" && params.has("id")) {
+    return true;
+  }
+
+  if (
+    req.method === "GET" &&
+    (pathOnly === "/rest/v1/purchase_approved_indent_items" || pathOnly === "/rest/v1/purchase_indent_items") &&
+    (params.has("po_id") || params.has("unique_indent_id") || params.has("indent_id") || params.has("or"))
+  ) {
+    return true;
+  }
+  if (
+    req.method === "GET" &&
+    pathOnly === "/rest/v1/purchase_indents" &&
+    (params.has("id") || (params.has("shop_name") && (params.get("select") || "").trim() === "id"))
+  ) {
+    return true;
+  }
+
+  // Portal status sync & superseded cleanup during PO confirmation/rejection
+  if (req.method === "PATCH" && pathOnly === "/rest/v1/purchase_dashboard" && params.has("po_id")) {
+    return true;
+  }
+  if (
+    req.method === "DELETE" &&
+    pathOnly === "/rest/v1/purchase_indent_items" &&
+    params.get("already_in_lifecycle") === "eq.true" &&
+    params.has("id")
+  ) {
+    return true;
+  }
+
+  // PO PDF upload from VendorPortal
+  if (req.method === "POST" && pathOnly.startsWith("/storage/v1/object/purchase_PO/")) {
+    return true;
   }
 
   return false;
