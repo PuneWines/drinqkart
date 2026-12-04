@@ -1,6 +1,6 @@
 import { createContext, useState, useContext, useEffect } from "react";
 import { supabase } from "../lib/supabase";
-import { getUserAssignedShops } from "../utils/permissionUtils";
+import { getUserAssignedShops, parseAccessStrings } from "../utils/permissionUtils";
 
 const AuthContext = createContext();
 
@@ -312,9 +312,10 @@ const syncSubsystemSessions = (userObj) => {
       master_user_system_page_access: userObj.master_user_system_page_access,
       counter_access: userObj.counter_access || [],
       counterAccess: userObj.counter_access || [],
-      pages:
-        userObj.page_access ||
-        (userObj.master_user_system_page_access
+      pages: (() => {
+        const parsedPages = parseAccessStrings(userObj.page_access);
+        if (parsedPages.length > 0) return parsedPages;
+        return userObj.master_user_system_page_access
           ? []
           : [
               "Dashboard",
@@ -323,7 +324,8 @@ const syncSubsystemSessions = (userObj) => {
               "Cash Tally - Counter 2",
               "Cash Tally - Counter 3",
               "Reports",
-            ]),
+            ];
+      })(),
       shops:
         isSuperadmin
           ? "all"

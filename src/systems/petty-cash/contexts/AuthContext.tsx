@@ -130,17 +130,43 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     if (saved) {
       try {
         const parsed = JSON.parse(saved) as User;
-        // Validate required fields – discard stale sessions missing pages
-        if (!Array.isArray(parsed.pages)) {
-          console.warn('[AuthContext] Stale session missing pages, clearing.');
-          localStorage.removeItem('currentUser');
-          return null;
-        }
+        // Normalize pages to an array instead of discarding valid sessions
+        parsed.pages = Array.isArray(parsed.pages) ? parsed.pages : parsePages(parsed.pages);
         return parsed;
       } catch (err) {
         console.error('[AuthContext] Failed to parse saved session:', err);
         localStorage.removeItem('currentUser');
-        return null;
+      }
+    }
+
+    // Fallback to master drinqkart_user session if currentUser was missing
+    const masterRaw = localStorage.getItem('drinqkart_user');
+    if (masterRaw) {
+      try {
+        const u = JSON.parse(masterRaw);
+        if (u) {
+          const roleLower = (u.role || '').toLowerCase().trim();
+          const isSuper = roleLower === 'superadmin' || roleLower === 'masteradmin';
+          const parsedPages = parsePages(u.page_access || u.pages);
+          return {
+            username: u.user_name || u.username || '',
+            name: u.user_name || u.username || 'User',
+            role: u.role || 'user',
+            master_user_system_page_access: u.master_user_system_page_access,
+            counter_access: parseCounterAccess(u.counter_access || u.counterAccess),
+            counterAccess: parseCounterAccess(u.counter_access || u.counterAccess),
+            pages: parsedPages.length > 0
+              ? parsedPages
+              : (u.master_user_system_page_access
+                  ? []
+                  : ['Dashboard', 'Petty Cash Form', 'Cash Tally - Counter 1', 'Cash Tally - Counter 2', 'Cash Tally - Counter 3', 'Reports']),
+            shops: isSuper ? 'all' : (u.shop_name ? [u.shop_name] : parseShops(u.shops || u.assigned_shops || u.user_access)),
+            initials: (u.user_name || u.username || 'U').substring(0, 2).toUpperCase(),
+            loginTime: new Date().toISOString()
+          };
+        }
+      } catch (err) {
+        console.error('[AuthContext] Failed to hydrate from drinqkart_user:', err);
       }
     }
     return null;

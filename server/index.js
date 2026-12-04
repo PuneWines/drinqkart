@@ -7,7 +7,6 @@ import { startDailyRemindersCron, runDailyReminders } from "./cron/dailyReminder
 
 const app = express();
 app.use(cors({ origin: true, credentials: true }));
-app.use(express.json());
 
 const SESSION_COOKIE_NAME = "drinqkart_session";
 const SESSION_TTL_SECONDS = 7 * 24 * 60 * 60;
@@ -66,7 +65,7 @@ const buildCookieAttrs = (req, maxAgeSeconds) => {
 };
 
 // Issue HttpOnly session cookie after verified login
-app.post("/api/auth/session", async (req, res) => {
+app.post("/api/auth/session", express.json(), async (req, res) => {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   const { userId } = req.body || {};
@@ -175,8 +174,9 @@ const isAllowedPreLoginSupabaseRequest = (req, subPath) => {
   return false;
 };
 
-// Supabase REST/Functions proxy using server-side SUPABASE_SERVICE_ROLE_KEY
-app.all("/api/supabase/*", async (req, res) => {
+// Supabase REST/Functions/Storage proxy using server-side SUPABASE_SERVICE_ROLE_KEY
+// Placed before express.json() with express.raw() so multipart/form-data and binary uploads pass through untouched
+app.all("/api/supabase/*", express.raw({ type: "*/*", limit: "50mb" }), async (req, res) => {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
   if (!supabaseUrl || !serviceKey) {
@@ -201,13 +201,18 @@ app.all("/api/supabase/*", async (req, res) => {
     if (req.headers["accept"]) forwardHeaders["accept"] = req.headers["accept"];
     if (req.headers["prefer"]) forwardHeaders["prefer"] = req.headers["prefer"];
     if (req.headers["range"]) forwardHeaders["range"] = req.headers["range"];
+    if (req.headers["x-upsert"]) forwardHeaders["x-upsert"] = req.headers["x-upsert"];
 
     const fetchOpts = {
       method: req.method,
       headers: forwardHeaders,
     };
     if (req.method !== "GET" && req.method !== "HEAD" && req.body !== undefined) {
-      fetchOpts.body = typeof req.body === "string" ? req.body : JSON.stringify(req.body);
+      if (Buffer.isBuffer(req.body) || typeof req.body === "string") {
+        if (req.body.length > 0) fetchOpts.body = req.body;
+      } else if (typeof req.body === "object" && Object.keys(req.body).length > 0) {
+        fetchOpts.body = JSON.stringify(req.body);
+      }
     }
 
     const upstream = await fetch(targetUrl, fetchOpts);
@@ -223,6 +228,8 @@ app.all("/api/supabase/*", async (req, res) => {
     return res.status(502).json({ error: err.message });
   }
 });
+
+app.use(express.json());
 
 app.get("/proxy", async (req, res) => {
   try {
