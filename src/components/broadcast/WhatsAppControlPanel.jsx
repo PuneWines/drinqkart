@@ -490,7 +490,7 @@ export default function WhatsAppControlPanel() {
                         {isMe && (
                           <span className="ml-1">
                             {msg.status === 'failed' ? (
-                              <span title="Delivery failed (SafeMode Volume Cap or invalid number)">
+                              <span title={msg.error_message || "Delivery failed (SafeMode Volume Cap or invalid number)"}>
                                 <AlertCircle className="w-3.5 h-3.5 text-red-300 inline" />
                               </span>
                             ) : msg.status === 'seen' || msg.ack_code === 3 ? (

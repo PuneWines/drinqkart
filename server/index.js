@@ -240,8 +240,11 @@ const isAllowedPreLoginSupabaseRequest = (req, subPath) => {
     return true;
   }
 
-  // PO PDF upload from VendorPortal
+  // PO PDF upload from VendorPortal & public storage bucket reads (e.g. Maytapi media fetch)
   if (req.method === "POST" && pathOnly.startsWith("/storage/v1/object/purchase_PO/")) {
+    return true;
+  }
+  if (req.method === "GET" && pathOnly.startsWith("/storage/v1/object/public/")) {
     return true;
   }
 

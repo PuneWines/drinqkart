@@ -1067,6 +1067,12 @@ export const useChatStore = create((set, get) => ({
         const tok = String(TOKEN).trim();
         const url = `https://api.maytapi.com/api/${pid}/${phid}/sendMessage`;
 
+        const supabasePublicBase = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+        const publicMediaUrl =
+          mediaUrl && supabasePublicBase && mediaUrl.includes('/api/supabase/storage/v1/object/public/')
+            ? `${supabasePublicBase}/storage/v1/object/public/${mediaUrl.split('/api/supabase/storage/v1/object/public/')[1]}`
+            : mediaUrl;
+
         const response = await fetch(url, {
           method: 'POST',
           headers: {
@@ -1075,9 +1081,16 @@ export const useChatStore = create((set, get) => ({
           },
           body: JSON.stringify({
             to_number: cleanPhone,
-            type: mediaUrl ? 'media' : 'text',
-            message: mediaUrl ? mediaUrl : text,
-            ...(mediaUrl && text ? { text: text } : {}),
+            type: publicMediaUrl ? 'media' : 'text',
+            message: publicMediaUrl ? publicMediaUrl : text,
+            ...(publicMediaUrl
+              ? {
+                  filename: decodeURIComponent(
+                    publicMediaUrl.split('/').pop().split('?')[0] || 'document'
+                  ),
+                }
+              : {}),
+            ...(publicMediaUrl && text ? { text: text } : {}),
           }),
         });
 
@@ -1271,6 +1284,12 @@ export const useChatStore = create((set, get) => ({
         const tok = String(TOKEN).trim();
         const url = `https://api.maytapi.com/api/${pid}/${phid}/sendMessage`;
 
+        const supabasePublicBase = (import.meta.env.VITE_SUPABASE_URL || '').replace(/\/$/, '');
+        const publicMediaUrl =
+          mediaUrl && supabasePublicBase && mediaUrl.includes('/api/supabase/storage/v1/object/public/')
+            ? `${supabasePublicBase}/storage/v1/object/public/${mediaUrl.split('/api/supabase/storage/v1/object/public/')[1]}`
+            : mediaUrl;
+
         const response = await fetch(url, {
           method: 'POST',
           headers: {
@@ -1279,9 +1298,16 @@ export const useChatStore = create((set, get) => ({
           },
           body: JSON.stringify({
             to_number: cleanPhone,
-            type: mediaUrl ? 'media' : 'text',
-            message: mediaUrl ? mediaUrl : text,
-            ...(mediaUrl && text ? { text: text } : {}),
+            type: publicMediaUrl ? 'media' : 'text',
+            message: publicMediaUrl ? publicMediaUrl : text,
+            ...(publicMediaUrl
+              ? {
+                  filename: decodeURIComponent(
+                    publicMediaUrl.split('/').pop().split('?')[0] || 'document'
+                  ),
+                }
+              : {}),
+            ...(publicMediaUrl && text ? { text: text } : {}),
           }),
         });
 
