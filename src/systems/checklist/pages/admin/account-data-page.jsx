@@ -252,7 +252,7 @@ function AccountDataPage() {
       const todayStr = formatDateToDDMMYYYY(today)
       const tomorrowStr = formatDateToDDMMYYYY(tomorrow)
 
-      console.log("Filtering dates:", { todayStr, tomorrowStr })
+      // console.log("Filtering dates:", { todayStr, tomorrowStr })
 
       const membersSet = new Set()
 
@@ -274,7 +274,7 @@ function AccountDataPage() {
         } else if (Array.isArray(row)) {
           rowValues = row
         } else {
-          console.log("Unknown row format:", row)
+          // console.log("Unknown row format:", row)
           return
         }
 
@@ -337,7 +337,7 @@ function AccountDataPage() {
           }
         })
 
-        console.log(`Row ${rowIndex}: Task ID = ${rowData.col1}, Google Sheets Row = ${googleSheetsRowIndex}`)
+        // console.log(`Row ${rowIndex}: Task ID = ${rowData.col1}, Google Sheets Row = ${googleSheetsRowIndex}`)
 
         const hasColumnG = !isEmpty(columnGValue)
         const isColumnKEmpty = isEmpty(columnKValue)
@@ -376,7 +376,7 @@ function AccountDataPage() {
   }, [fetchSheetData])
 
   const handleSelectItem = useCallback((id, isChecked) => {
-    console.log(`Checkbox action: ${id} -> ${isChecked}`)
+    // console.log(`Checkbox action: ${id} -> ${isChecked}`)
    
     setSelectedItems((prev) => {
       const newSelected = new Set(prev)
@@ -405,24 +405,24 @@ function AccountDataPage() {
   const handleCheckboxClick = useCallback((e, id) => {
     e.stopPropagation()
     const isChecked = e.target.checked
-    console.log(`Checkbox clicked: ${id}, checked: ${isChecked}`)
+    // console.log(`Checkbox clicked: ${id}, checked: ${isChecked}`)
     handleSelectItem(id, isChecked)
   }, [handleSelectItem])
 
   const handleSelectAllItems = useCallback((e) => {
     e.stopPropagation()
     const checked = e.target.checked
-    console.log(`Select all clicked: ${checked}`)
+    // console.log(`Select all clicked: ${checked}`)
 
     if (checked) {
       const allIds = filteredAccountData.map((item) => item._id)
       setSelectedItems(new Set(allIds))
-      console.log(`Selected all items: ${allIds}`)
+      // console.log(`Selected all items: ${allIds}`)
     } else {
       setSelectedItems(new Set())
       setAdditionalData({})
       setRemarksData({})
-      console.log("Cleared all selections")
+      // console.log("Cleared all selections")
     }
   }, [filteredAccountData])
 
@@ -430,7 +430,7 @@ function AccountDataPage() {
     const file = e.target.files[0]
     if (!file) return
    
-    console.log(`Image upload for: ${id}`)
+    // console.log(`Image upload for: ${id}`)
     setAccountData((prev) => prev.map((item) => (item._id === id ? { ...item, image: file } : item)))
   }
 
@@ -490,12 +490,12 @@ function AccountDataPage() {
         selectedItemsArray.map(async (id) => {
           const item = accountData.find((account) => account._id === id)
 
-          console.log(`Preparing submission for item:`, {
-            id: id,
-            taskId: item["col1"],
-            rowIndex: item._rowIndex,
-            expectedTaskId: item._taskId
-          })
+          // console.log(`Preparing submission for item:`, {
+            // id: id,
+            // taskId: item["col1"],
+            // rowIndex: item._rowIndex,
+            // expectedTaskId: item._taskId
+          // })
 
           let imageUrl = ""
 
@@ -535,7 +535,7 @@ function AccountDataPage() {
         }),
       )
 
-      console.log("Final submission data:", submissionData)
+      // console.log("Final submission data:", submissionData)
 
       const formData = new FormData()
       formData.append("sheetName", CONFIG.SHEET_NAME)

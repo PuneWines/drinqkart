@@ -227,7 +227,7 @@ export default function Inventory({ currentUser }) {
       setIsLoadingLedger(true);
       try {
         const snapshot = await getStockLedgerSnapshot(date);
-        console.log("snapshot Inventory.jsx", snapshot);
+        // console.log("snapshot Inventory.jsx", snapshot);
         setLedgerSnapshot(snapshot);
       } catch (err) {
         console.error('Failed to load ledger snapshot:', err);

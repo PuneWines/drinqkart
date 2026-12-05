@@ -480,13 +480,13 @@ const Payroll = () => {
             const emp1015IsInactive = emp1015MasterUser
                 ? (String(emp1015MasterUser.status || '').trim().toLowerCase() === 'inactive' || emp1015MasterUser.is_active === false)
                 : false;
-            console.log({
-                employeeId: '1015',
-                masterUserFound: !!emp1015MasterUser,
-                masterStatus: emp1015MasterUser?.status,
-                isInactive: emp1015IsInactive,
-                excludedFromPayroll: emp1015IsInactive
-            });
+            // console.log({
+                // employeeId: '1015',
+                // masterUserFound: !!emp1015MasterUser,
+                // masterStatus: emp1015MasterUser?.status,
+                // isInactive: emp1015IsInactive,
+                // excludedFromPayroll: emp1015IsInactive
+            // });
 
             // Exact inactive check: Employee ID matching is primary and authoritative.
             // Fallback to exact normalized name matching ONLY if there is no employee ID.

@@ -2013,10 +2013,10 @@ const PurchaseOrder = () => {
             insertedPoId,
             itemsForActiveParty,
           );
-          console.log(
-            "✅ Approved items marked as ordered after PO creation:",
-            currentIndentId,
-          );
+          // console.log(
+            // "✅ Approved items marked as ordered after PO creation:",
+            // currentIndentId,
+          // );
         } catch (statusError) {
           console.error(
             "⚠️ PO created but failed to update status of approved items:",
@@ -2084,7 +2084,7 @@ const PurchaseOrder = () => {
                 .eq("item_name", itm.itemName || itm.item_name);
             }
           }
-          console.log("✅ Pending approved indent items marked as ordered on manual PO generation");
+          // console.log("✅ Pending approved indent items marked as ordered on manual PO generation");
         } catch (mErr) {
           console.error("⚠️ Failed to update pending indent items on manual PO creation:", mErr);
         }
@@ -2097,7 +2097,7 @@ const PurchaseOrder = () => {
             Array.from(removedItemIds),
             "removed_from_po",
           );
-          console.log("Successfully excluded removed items in DB");
+          // console.log("Successfully excluded removed items in DB");
         } catch (exError) {
           console.error("Failed to exclude removed items in DB:", exError);
         }
@@ -2119,10 +2119,10 @@ const PurchaseOrder = () => {
         filteredApprovedItems,
         currentEmpCode,
       });
-      console.log(
-        "✅ purchase_dashboard successfully synchronized for PO:",
-        freshPoNumber,
-      );
+      // console.log(
+        // "✅ purchase_dashboard successfully synchronized for PO:",
+        // freshPoNumber,
+      // );
 
       // --- Fetch / Generate Portal Links ---
       const baseUrl =
@@ -2240,9 +2240,9 @@ const PurchaseOrder = () => {
         const results = await Promise.all(whatsappPromises);
         results.forEach((res) => {
           if (res.success) {
-            console.log(
-              `✅ Successfully sent WhatsApp confirmation message to ${res.role}`,
-            );
+            // console.log(
+              // `✅ Successfully sent WhatsApp confirmation message to ${res.role}`,
+            // );
           } else {
             console.error(
               `❌ Failed to send WhatsApp message to ${res.role}:`,

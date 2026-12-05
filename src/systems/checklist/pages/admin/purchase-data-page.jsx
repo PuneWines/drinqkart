@@ -394,7 +394,7 @@ const confirmMarkDone = async () => {
       const todayStr = formatDateToDDMMYYYY(today)
       const tomorrowStr = formatDateToDDMMYYYY(tomorrow)
       
-      console.log("Filtering dates:", { todayStr, tomorrowStr })
+      // console.log("Filtering dates:", { todayStr, tomorrowStr })
       
       // Debugging array to track row filtering
       const debugRows = [];

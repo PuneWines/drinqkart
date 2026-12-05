@@ -57,7 +57,7 @@ function MainApp() {
           hasPageAccess(item.pageName)
         );
         if (firstAllowed) {
-          console.log(`[App] Current tab ${activeTab} not allowed. Switching to landing page: ${firstAllowed.id}`);
+          // console.log(`[App] Current tab ${activeTab} not allowed. Switching to landing page: ${firstAllowed.id}`);
           setActiveTab(firstAllowed.id);
         }
       }

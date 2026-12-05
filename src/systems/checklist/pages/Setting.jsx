@@ -263,7 +263,7 @@ const Setting = () => {
       // Back-off logic if entirely failing
       if (encountered400 && allLogs.length === 0) {
         if (lastSyncError.current.status !== 400) {
-          console.log('ℹ️ Device APIs unreachable (400). Sync paused for 30 minutes.');
+          // console.log('ℹ️ Device APIs unreachable (400). Sync paused for 30 minutes.');
         }
         lastSyncError.current = { status: 400, timestamp: now };
         return;
@@ -271,7 +271,7 @@ const Setting = () => {
 
       // Clear back-off if we got any data
       if (allLogs.length > 0 && lastSyncError.current.status === 400) {
-        console.log('✅ Device sync partially or fully restored.');
+        // console.log('✅ Device sync partially or fully restored.');
         lastSyncError.current = { status: null, timestamp: 0 };
       }
 
@@ -749,7 +749,7 @@ const Setting = () => {
     };
 
     try {
-      console.log("Creating user with payload:", newUser);
+      // console.log("Creating user with payload:", newUser);
       await dispatch(createUser(newUser)).unwrap();
 
       // If the new user has the same name as current logged in user (unlikely but safe)
@@ -813,12 +813,12 @@ const Setting = () => {
     };
 
     try {
-      console.log("Updating user with image:", imageUrl);
+      // console.log("Updating user with image:", imageUrl);
       await dispatch(updateUser({ id: currentUserId, updatedUser })).unwrap();
 
       // Critical: Update localStorage if the edited user is the current logged-in user
       if (updatedUser.user_name === localStorage.getItem("user-name")) {
-        console.log("Updating current user's localStorage image");
+        // console.log("Updating current user's localStorage image");
         localStorage.setItem("profile_image", imageUrl || "");
         // Refresh to update all layouts immediately
         window.location.reload();

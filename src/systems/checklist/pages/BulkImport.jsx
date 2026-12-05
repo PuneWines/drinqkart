@@ -64,7 +64,7 @@ const BulkImport = () => {
             .map(s => s.trim())
             .filter(Boolean);
           setWorkingDaySet(new Set(cleanedDates));
-          console.log(`✅ Loaded ${cleanedDates.length} working days from calendar.`);
+          // console.log(`✅ Loaded ${cleanedDates.length} working days from calendar.`);
         }
         setIsCalendarLoading(false);
       } catch (err) {
@@ -152,7 +152,7 @@ const BulkImport = () => {
         else break;
       }
     }
-    console.log(`[Series: ${normalizedFreq}] Generated ${dates.length} occurrences from ${getLocalDateString(startDate)} to ${getLocalDateString(endDate)}`);
+    // console.log(`[Series: ${normalizedFreq}] Generated ${dates.length} occurrences from ${getLocalDateString(startDate)} to ${getLocalDateString(endDate)}`);
     return dates;
   };
 
@@ -354,13 +354,13 @@ const BulkImport = () => {
       }
 
       if (allPreparedData.length > 0) {
-        console.log("Sample Prepared Task Data (Check series_id):", allPreparedData[0]);
+        // console.log("Sample Prepared Task Data (Check series_id):", allPreparedData[0]);
       }
 
       const CHUNK_SIZE = 200;
       let successCount = 0;
       let failedCount = 0;
-      console.log(`Starting bulk insert of ${allPreparedData.length} records in chunks of ${CHUNK_SIZE}...`);
+      // console.log(`Starting bulk insert of ${allPreparedData.length} records in chunks of ${CHUNK_SIZE}...`);
 
       for (let i = 0; i < allPreparedData.length; i += CHUNK_SIZE) {
         const chunk = allPreparedData.slice(i, i + CHUNK_SIZE);
@@ -384,7 +384,7 @@ const BulkImport = () => {
       }
       
       if (skippedRows.length > 0) {
-        console.log("Skipped Rows Details:");
+        // console.log("Skipped Rows Details:");
         console.table(skippedRows);
       }
 

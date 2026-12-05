@@ -1082,7 +1082,7 @@ export default function MasterSetting() {
         }
       }
 
-      console.log("Inserting user with payload:", payload);
+      // console.log("Inserting user with payload:", payload);
 
       const { data, error } = await supabase
         .from("users")
@@ -1714,13 +1714,24 @@ export default function MasterSetting() {
           .trim();
 
         let targetEmpId = null;
+        let targetEmpRow = null;
+        let hrSyncFailed = false;
 
         // Query all employees to perform multi-stage matching
-        const { data: allEmps } = await supabase
+        const { data: allEmps, error: allEmpsErr } = await supabase
           .from("hr_management_employees")
           .select(
-            "id, employee_id, name_as_per_aadhar, mobile_no, candidate_mobile",
+            "id, employee_id, name_as_per_aadhar, mobile_no, HR_SYSTEM_employee_data",
           );
+
+        if (allEmpsErr) {
+          hrSyncFailed = true;
+          console.error("Could not load employees for HR sync:", allEmpsErr);
+          showToast(
+            `User saved, but HR sync failed: ${allEmpsErr.message}`,
+            "error",
+          );
+        }
 
         if (allEmps && allEmps.length > 0) {
           // 1. Try matching by employee_id (string comparison)
@@ -1731,7 +1742,10 @@ export default function MasterSetting() {
                 String(e.employee_id).trim().toLowerCase() ===
                   empIdStr.toLowerCase(),
             );
-            if (matched) targetEmpId = matched.employee_id;
+            if (matched) {
+              targetEmpId = matched.employee_id;
+              targetEmpRow = matched;
+            }
           }
 
           // 2. Try matching by old or new mobile number
@@ -1740,7 +1754,7 @@ export default function MasterSetting() {
             const cleanNew = (finalMobile || "").replace(/[^0-9]/g, "");
             const matched = allEmps.find((e) => {
               const eMob = String(
-                e.mobile_no || e.candidate_mobile || "",
+                e.mobile_no || "",
               ).replace(/[^0-9]/g, "");
               return (
                 eMob &&
@@ -1748,7 +1762,10 @@ export default function MasterSetting() {
                   (cleanNew && eMob === cleanNew))
               );
             });
-            if (matched) targetEmpId = matched.employee_id;
+            if (matched) {
+              targetEmpId = matched.employee_id;
+              targetEmpRow = matched;
+            }
           }
 
           // 3. Try matching by name
@@ -1766,7 +1783,10 @@ export default function MasterSetting() {
                   uClean.includes(eNameClean))
               );
             });
-            if (matched) targetEmpId = matched.employee_id;
+            if (matched) {
+              targetEmpId = matched.employee_id;
+              targetEmpRow = matched;
+            }
           }
         }
 
@@ -1790,27 +1810,49 @@ export default function MasterSetting() {
               primaryShopVal,
             );
           }
+          if (targetEmpRow?.HR_SYSTEM_employee_data && typeof targetEmpRow.HR_SYSTEM_employee_data === "object") {
+            hrUpdatePayload.HR_SYSTEM_employee_data = {
+              ...targetEmpRow.HR_SYSTEM_employee_data,
+              joining_company_name: primaryShopVal,
+              joining_shop_name: primaryShopVal,
+              ...(hrUpdatePayload.joining_place ? { joining_place: hrUpdatePayload.joining_place } : {}),
+            };
+          }
           if (finalMobile) {
             hrUpdatePayload.mobile_no = finalMobile;
           }
 
-          const { error: hrErr } = await supabase
+          const { data: hrUpdated, error: hrErr } = await supabase
             .from("hr_management_employees")
             .update(hrUpdatePayload)
-            .eq("employee_id", targetEmpId);
+            .eq("employee_id", targetEmpId)
+            .select("employee_id");
 
           if (hrErr) {
+            hrSyncFailed = true;
             console.error(
               "Could not sync status/shop/designation to hr_management_employees:",
               hrErr,
             );
+            showToast(
+              `User saved, but HR sync failed: ${hrErr.message}`,
+              "error",
+            );
+          } else if (!hrUpdated || hrUpdated.length === 0) {
+            hrSyncFailed = true;
+            showToast(
+              "User saved, but no HR employee record was updated.",
+              "error",
+            );
           }
         }
 
-        showToast(
-          `User ${editingUser.user_name || editingUser.username} updated successfully!`,
-          "success",
-        );
+        if (!hrSyncFailed) {
+          showToast(
+            `User ${editingUser.user_name || editingUser.username} updated successfully!`,
+            "success",
+          );
+        }
 
         const isCurrentLoggedIn =
           currentUserObj &&

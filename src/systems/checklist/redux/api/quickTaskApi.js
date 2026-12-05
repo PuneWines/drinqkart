@@ -22,7 +22,7 @@ export const fetchChecklistData = async (page = 0, pageSize = 50, nameFilter = '
     const FETCH_LIMIT = 100000;
     const role = (localStorage.getItem("role") || "").toLowerCase();
     const username = localStorage.getItem("user-name");
-    console.log(`[QuickTask Identity] User: ${username} | Role: ${role}`);
+    // console.log(`[QuickTask Identity] User: ${username} | Role: ${role}`);
 
     let query = supabase
       .from('checklist')
@@ -55,7 +55,7 @@ export const fetchChecklistData = async (page = 0, pageSize = 50, nameFilter = '
     const { data, error } = await query;
 
     if (error) {
-      console.log("Error when fetching data", error);
+      // console.log("Error when fetching data", error);
       return { data: [], total: 0 };
     }
 
@@ -81,7 +81,7 @@ export const fetchChecklistData = async (page = 0, pageSize = 50, nameFilter = '
       return true;
     });
 
-    console.log(`[QuickTask API Stats] Total Rows: ${data?.length || 0} | Unique Series: ${uniqueRows.length} | Rows missing series_id: ${missingIdCount}`);
+    // console.log(`[QuickTask API Stats] Total Rows: ${data?.length || 0} | Unique Series: ${uniqueRows.length} | Rows missing series_id: ${missingIdCount}`);
 
     const mapped = uniqueRows.map(row => ({
       ...row,
@@ -100,7 +100,7 @@ export const fetchChecklistData = async (page = 0, pageSize = 50, nameFilter = '
     };
 
   } catch (error) {
-    console.log("Error from Supabase", error);
+    // console.log("Error from Supabase", error);
     return { data: [], total: 0 };
   }
 };
@@ -143,7 +143,7 @@ export const fetchDelegationData = async (page = 0, pageSize = 50, nameFilter = 
     const { data, error } = await query;
 
     if (error) {
-      console.log("Error when fetching data", error);
+      // console.log("Error when fetching data", error);
       return { data: [], total: 0 };
     }
 
@@ -174,7 +174,7 @@ export const fetchDelegationData = async (page = 0, pageSize = 50, nameFilter = 
     };
 
   } catch (error) {
-    console.log("Error from Supabase delegation", error);
+    // console.log("Error from Supabase delegation", error);
     return { data: [], total: 0 };
   }
 };
@@ -303,7 +303,7 @@ export const fetchUsersData = async () => {
     const { data, error } = await query;
 
     if (error) {
-      console.log("Error when fetching users", error);
+      // console.log("Error when fetching users", error);
       return [];
     }
 
@@ -327,7 +327,7 @@ export const fetchUsersData = async () => {
 
 
   } catch (error) {
-    console.log("Error from Supabase", error);
+    // console.log("Error from Supabase", error);
     return [];
   }
 };

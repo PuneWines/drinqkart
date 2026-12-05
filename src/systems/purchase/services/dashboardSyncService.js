@@ -71,7 +71,7 @@ export const dashboardSyncService = {
         .from("purchase_indents")
         .delete()
         .eq("id", indentId);
-      console.log(`[Rollback] Cleaned up failed indent creation for ID: ${indentId}`);
+      // console.log(`[Rollback] Cleaned up failed indent creation for ID: ${indentId}`);
     } catch (rbErr) {
       console.error("[Rollback Error] Failed to completely roll back indent:", rbErr);
     }
@@ -258,7 +258,7 @@ export const dashboardSyncService = {
           .update({ status: "pending" })
           .in("id", itemIdsToRevert);
       }
-      console.log("[Rollback] Cleaned up failed approval submission.");
+      // console.log("[Rollback] Cleaned up failed approval submission.");
     } catch (rbErr) {
       console.error("[Rollback Error] Failed to rollback approvals:", rbErr);
     }
@@ -574,7 +574,7 @@ export const dashboardSyncService = {
         })
         .eq("po_id", insertedPoId);
 
-      console.log(`[Rollback] Cleaned up failed PO creation for ID: ${insertedPoId}`);
+      // console.log(`[Rollback] Cleaned up failed PO creation for ID: ${insertedPoId}`);
     } catch (rbErr) {
       console.error("[Rollback Error] Failed to rollback PO creation:", rbErr);
     }

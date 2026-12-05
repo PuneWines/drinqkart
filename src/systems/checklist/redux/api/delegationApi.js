@@ -6,7 +6,7 @@ export const insertDelegationDoneAndUpdate = createAsyncThunk(
   'delegation/insertDelegationDoneAndUpdate',
   async ({ selectedDataArray, uploadedImages }, { rejectWithValue }) => {
     try {
-      console.log('Processing submission:', { selectedDataArray, uploadedImages });
+      // console.log('Processing submission:', { selectedDataArray, uploadedImages });
 
       const results = [];
 
@@ -27,7 +27,7 @@ export const insertDelegationDoneAndUpdate = createAsyncThunk(
             admin_done: false,
           };
 
-          console.log('Inserting into delegation_done:', delegationDoneData);
+          // console.log('Inserting into delegation_done:', delegationDoneData);
 
           const { data: doneDataList, error: doneError } = await supabase
             .from('delegation_done')
@@ -40,7 +40,7 @@ export const insertDelegationDoneAndUpdate = createAsyncThunk(
           }
 
           const doneData = doneDataList && doneDataList.length > 0 ? doneDataList[0] : null;
-          console.log('Successfully inserted delegation_done:', doneData);
+          // console.log('Successfully inserted delegation_done:', doneData);
 
           // Step 2: Handle image upload if exists
           let imageUrl = taskData.image || taskData.image_url;
@@ -48,7 +48,7 @@ export const insertDelegationDoneAndUpdate = createAsyncThunk(
 
           if (taskImage) {
             try {
-              console.log('Uploading image for task:', taskData.id);
+              // console.log('Uploading image for task:', taskData.id);
 
               // Create a unique filename
               const timestamp = Date.now();
@@ -81,7 +81,7 @@ export const insertDelegationDoneAndUpdate = createAsyncThunk(
                   }
                 }
 
-                console.log('Image uploaded successfully:', imageUrl);
+                // console.log('Image uploaded successfully:', imageUrl);
               }
             } catch (imageError) {
               console.error('Image processing error:', imageError);
@@ -107,7 +107,7 @@ export const insertDelegationDoneAndUpdate = createAsyncThunk(
             }
           }
 
-          console.log('Updating delegation table:', delegationUpdate);
+          // console.log('Updating delegation table:', delegationUpdate);
 
           const { data: updateData, error: updateError } = await supabase
             .from('delegation')
@@ -169,7 +169,7 @@ export const fetchDelegationDataSortByDate = async () => {
     if (error) throw error;
     return (data || []).map(row => ({ ...row, id: row.task_id }));
   } catch (error) {
-    console.log("Error from Supabase fetchDelegationDataSortByDate", error);
+    // console.log("Error from Supabase fetchDelegationDataSortByDate", error);
     return [];
   }
 };
@@ -203,7 +203,7 @@ export const fetchDelegation_DoneDataSortByDate = async () => {
       };
     });
   } catch (error) {
-    console.log("Error from Supabase fetchDelegation_DoneDataSortByDate", error);
+    // console.log("Error from Supabase fetchDelegation_DoneDataSortByDate", error);
     return [];
   }
 };

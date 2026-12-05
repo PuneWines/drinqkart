@@ -139,7 +139,7 @@ export async function syncPettyCashAdvances(
       if (insertErr) {
         console.error("[pettyCashAdvanceBridge] Error syncing Monthly Advance:", insertErr);
       } else {
-        console.log(`[pettyCashAdvanceBridge] Successfully synced ${recordsToInsert.length} Monthly Advance(s) directly as Approved.`);
+        // console.log(`[pettyCashAdvanceBridge] Successfully synced ${recordsToInsert.length} Monthly Advance(s) directly as Approved.`);
       }
     }
   } catch (err) {
@@ -162,7 +162,7 @@ export async function deletePettyCashAdvances(basePattyId: string) {
     if (error) {
       console.error("[pettyCashAdvanceBridge] Error deleting linked Monthly Advance for", basePattyId, error);
     } else {
-      console.log(`[pettyCashAdvanceBridge] Successfully removed linked Monthly Advance for ${basePattyId}`);
+      // console.log(`[pettyCashAdvanceBridge] Successfully removed linked Monthly Advance for ${basePattyId}`);
     }
   } catch (err) {
     console.error("[pettyCashAdvanceBridge] Error in deletePettyCashAdvances:", err);

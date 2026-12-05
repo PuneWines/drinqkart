@@ -62,16 +62,16 @@ export const fetchChechListDataSortByDate = async (page = 1, limit = 50, searchT
     const { data, error, count } = await query;
 
     if (error) {
-      console.log("Error when fetching data", error);
+      // console.log("Error when fetching data", error);
       return { data: [], totalCount: 0 };
     }
 
-    console.log("Fetched successfully", data);
+    // console.log("Fetched successfully", data);
     const mappedData = (data || []).map(row => ({ ...row, id: row.task_id }));
     return { data: mappedData, totalCount: count };
 
   } catch (error) {
-    console.log("Error from Supabase", error);
+    // console.log("Error from Supabase", error);
     return { data: [], totalCount: 0 };
   }
 };
@@ -127,15 +127,15 @@ export const fetchChechListDataForHistory = async (page = 1, searchTerm = '') =>
     const { data, error, count } = await query;
 
     if (error) {
-      console.log("Error when fetching data", error);
+      // console.log("Error when fetching data", error);
       return [];
     }
 
-    console.log("Fetched successfully", data);
+    // console.log("Fetched successfully", data);
     return (data || []).map(row => ({ ...row, id: row.task_id }));
 
   } catch (error) {
-    console.log("Error from Supabase", error);
+    // console.log("Error from Supabase", error);
     return [];
   }
 };
@@ -184,7 +184,7 @@ export const updateChecklistData = async (submissionData) => {
           if (!publicUrl) throw new Error('Failed to generate public URL');
 
           imageUrl = publicUrl;
-          console.log('Image uploaded successfully:', imageUrl);
+          // console.log('Image uploaded successfully:', imageUrl);
         } catch (uploadError) {
           console.error('Image upload failed:', uploadError);
           throw new Error(`Image upload failed: ${uploadError.message}`);
@@ -212,7 +212,7 @@ export const updateChecklistData = async (submissionData) => {
 
     if (error) throw error;
 
-    console.log('Checklist updated successfully:', data);
+    // console.log('Checklist updated successfully:', data);
     return data;
 
   } catch (error) {
@@ -225,7 +225,7 @@ export const updateChecklistData = async (submissionData) => {
 export const postChecklistAdminDoneAPI = async (selectedHistoryItems) => {
   try {
     if (!selectedHistoryItems || selectedHistoryItems.length === 0) {
-      console.log("No items selected for marking as done");
+      // console.log("No items selected for marking as done");
       return { error: "No items selected" };
     }
 
@@ -256,7 +256,7 @@ export const postChecklistAdminDoneAPI = async (selectedHistoryItems) => {
       return { error };
     }
 
-    console.log("Successfully updated items:", data);
+    // console.log("Successfully updated items:", data);
     return { data };
 
   } catch (error) {

@@ -31,7 +31,7 @@ export const fetchUserDetailsApi = async () => {
 
     return data || [];
   } catch (error) {
-    console.log("Error from Supabase", error);
+    // console.log("Error from Supabase", error);
     return [];
   }
 };
@@ -66,7 +66,7 @@ export const fetchShopDataApi = async () => {
       .order('shop_name', { ascending: true });
 
     if (error) {
-      console.log("error when fetching shops", error);
+      // console.log("error when fetching shops", error);
       return [];
     }
 
@@ -80,7 +80,7 @@ export const fetchShopDataApi = async () => {
 
     return formatted;
   } catch (error) {
-    console.log("error from supabase", error);
+    // console.log("error from supabase", error);
     return [];
   }
 };
@@ -144,14 +144,14 @@ export const createUserApi = async (newUser) => {
     }
 
     if (error) {
-      console.log("Error when posting data:", error);
+      // console.log("Error when posting data:", error);
     } else {
-      console.log("Posted successfully", data);
+      // console.log("Posted successfully", data);
     }
 
     return data;
   } catch (error) {
-    console.log("Error from Supabase:", error);
+    // console.log("Error from Supabase:", error);
   }
 };
 
@@ -198,7 +198,7 @@ export const updateUserDataApi = async ({ id, updatedUser }) => {
       }
     });
 
-    console.log("🚀 Attempting to update user ID:", id, "with data:", updateData);
+    // console.log("🚀 Attempting to update user ID:", id, "with data:", updateData);
 
     let { data, error } = await supabase
       .from("users")
@@ -223,7 +223,7 @@ export const updateUserDataApi = async ({ id, updatedUser }) => {
       throw error;
     }
 
-    console.log("✅ Update successful:", data);
+    // console.log("✅ Update successful:", data);
     return data;
   } catch (error) {
     console.error("❌ Exception in updateUserDataApi:", error);
@@ -246,7 +246,7 @@ export const createShopApi = async (newShop) => {
     if (error) throw error;
     return data;
   } catch (error) {
-    console.log("Error creating shop:", error);
+    // console.log("Error creating shop:", error);
     throw error;
   }
 };
@@ -266,7 +266,7 @@ export const updateShopDataApi = async ({ id, updatedShop }) => {
     if (error) throw error;
     return data;
   } catch (error) {
-    console.log("Error updating shop:", error);
+    // console.log("Error updating shop:", error);
     throw error;
   }
 };
@@ -282,7 +282,7 @@ export const deleteShopApi = async (id) => {
     if (error) throw error;
     return id;
   } catch (error) {
-    console.log("Error deleting shop:", error);
+    // console.log("Error deleting shop:", error);
     throw error;
   }
 };
@@ -297,7 +297,7 @@ export const deleteAssignFromApi = async (id) => {
     if (error) throw error;
     return id;
   } catch (error) {
-    console.log("Error deleting assign_from:", error);
+    // console.log("Error deleting assign_from:", error);
     throw error;
   }
 };
@@ -327,7 +327,7 @@ export const updateCustomDropdownApi = async ({ id, category, value, image_url =
       image_url: data.image_url || null
     };
   } catch (error) {
-    console.log("Error updating custom dropdown:", error);
+    // console.log("Error updating custom dropdown:", error);
     throw error;
   }
 };
@@ -340,14 +340,14 @@ export const deleteUserByIdApi = async (id) => {
       .eq("id", id);
 
     if (error) {
-      console.log("Error deleting user:", error);
+      // console.log("Error deleting user:", error);
       throw error;
     }
 
-    console.log("User deleted successfully:", data);
+    // console.log("User deleted successfully:", data);
     return data;
   } catch (error) {
-    console.log("Error from Supabase:", error);
+    // console.log("Error from Supabase:", error);
     throw error;
   }
 };
@@ -367,7 +367,7 @@ export const fetchShopsOnlyApi = async () => {
     if (error) throw error;
     return data.map(d => ({ shop: d.shop_name }));
   } catch (error) {
-    console.log("error fetching shops", error);
+    // console.log("error fetching shops", error);
     return [];
   }
 };
@@ -392,7 +392,7 @@ export const fetchGivenByDataApi = async () => {
       return { id: d.id, given_by: name };
     });
   } catch (error) {
-    console.log("error fetching assign_from data", error);
+    // console.log("error fetching assign_from data", error);
     return [];
   }
 };
@@ -412,7 +412,7 @@ export const createAssignFromApi = async (input) => {
     if (error) throw error;
     return data;
   } catch (error) {
-    console.log("error creating assign_from", error);
+    // console.log("error creating assign_from", error);
     throw error;
   }
 };
@@ -428,7 +428,7 @@ export const updateAssignFromApi = async ({ id, given_by }) => {
     if (error) throw error;
     return data;
   } catch (error) {
-    console.log("error updating assign_from", error);
+    // console.log("error updating assign_from", error);
     throw error;
   }
 };
@@ -485,7 +485,7 @@ export const createCustomDropdownApi = async (item) => {
       value: data[column]
     };
   } catch (error) {
-    console.log("error creating custom dropdown", error);
+    // console.log("error creating custom dropdown", error);
     throw error;
   }
 };
@@ -498,7 +498,7 @@ export const uploadProfileImageApi = async (file, userId) => {
     const fileName = `${cleanUserId}_${Date.now()}.${fileExt}`;
     const filePath = `${fileName}`; // Upload directly to bucket root for simplicity
 
-    console.log("🚀 Uploading to Supabase Storage:", filePath);
+    // console.log("🚀 Uploading to Supabase Storage:", filePath);
 
     const { error: uploadError } = await supabase.storage
       .from('profiles')
@@ -516,7 +516,7 @@ export const uploadProfileImageApi = async (file, userId) => {
       .from('profiles')
       .getPublicUrl(filePath);
 
-    console.log("✅ Profile Image Public URL:", publicUrl);
+    // console.log("✅ Profile Image Public URL:", publicUrl);
     return publicUrl;
   } catch (error) {
     console.error("❌ Error uploading profile image:", error);
@@ -539,7 +539,7 @@ export const uploadPartImageApi = async (file) => {
       .from('parts')
       .getPublicUrl(fileName);
 
-    console.log('✅ Part image uploaded:', publicUrl);
+    // console.log('✅ Part image uploaded:', publicUrl);
     return publicUrl;
   } catch (error) {
     console.error('❌ Error uploading part image:', error);
@@ -555,7 +555,7 @@ export const deleteCustomDropdownApi = async (id) => {
     if (error) throw error;
     return id;
   } catch (error) {
-    console.log("error deleting custom dropdown", error);
+    // console.log("error deleting custom dropdown", error);
     throw error;
   }
 };

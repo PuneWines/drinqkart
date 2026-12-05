@@ -761,7 +761,7 @@ async function saveAttendanceToDB(
 
   if (error) throw error;
 
-  console.log(`[sync-attendance] UPSERT complete: ${data?.length ?? 0} rows affected`);
+  // console.log(`[sync-attendance] UPSERT complete: ${data?.length ?? 0} rows affected`);
   return data ?? [];
 }
 
@@ -845,7 +845,7 @@ Deno.serve(async (req: Request) => {
     fromDate = fromDate ?? todayIST;
     toDate = toDate ?? todayIST;
 
-    console.log(`[sync-attendance] Syncing ${fromDate} → ${toDate} (device filter: ${deviceFilter})`);
+    // console.log(`[sync-attendance] Syncing ${fromDate} → ${toDate} (device filter: ${deviceFilter})`);
 
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
     const supabaseKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -891,9 +891,9 @@ Deno.serve(async (req: Request) => {
       }))
       .filter((d: BiometricDevice) => d.serial.length > 0);
 
-    console.log(
-      `[sync-attendance] DB Employees: ${employees.length}, Roster: ${rosterList.length}, Dynamic Devices: ${configuredDevices.length}`
-    );
+    // console.log(
+      // `[sync-attendance] DB Employees: ${employees.length}, Roster: ${rosterList.length}, Dynamic Devices: ${configuredDevices.length}`
+    // );
 
     if (configuredDevices.length === 0) {
       console.warn("[sync-attendance] Warning: No shops found with device_serial configured.");
@@ -934,7 +934,7 @@ Deno.serve(async (req: Request) => {
       .filter((r) => r.error)
       .map((r) => ({ shop: r.device.name, serial: r.device.serial, error: r.error }));
 
-    console.log(`[sync-attendance] Raw logs fetched: ${rawLogsData.length}, Errors: ${deviceErrors.length}`);
+    // console.log(`[sync-attendance] Raw logs fetched: ${rawLogsData.length}, Errors: ${deviceErrors.length}`);
 
     const filteredLogs = rawLogsData.filter((log) => {
       if (!log.LogDate) return false;

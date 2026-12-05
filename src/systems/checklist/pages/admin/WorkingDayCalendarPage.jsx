@@ -81,7 +81,7 @@ const WorkingDayCalendarPage = () => {
                     supabase.from('maintenance_tasks').delete().gte('task_start_date', startOfDay).lte('task_start_date', endOfDay),
                     supabase.from('ea_tasks').delete().gte('planned_date', startOfDay).lte('planned_date', endOfDay)
                 ]);
-                console.log(`Cleaned up tasks for Off Day: ${dateStr}`);
+                // console.log(`Cleaned up tasks for Off Day: ${dateStr}`);
             } else {
                 // Add to working days
                 const dateObj = new Date(dateStr);

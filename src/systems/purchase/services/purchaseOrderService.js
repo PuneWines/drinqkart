@@ -1185,7 +1185,7 @@ export const markApprovedItemsAsOrdered = async (uniqueIndentId, vendorName, poI
  * immediately after approval, and archived to approved_indent_items.
  */
 export const deleteIndentAfterPO = async (uniqueIndentId) => {
-  console.log("deleteIndentAfterPO called (no-op). Items are managed via approved_indent_items.");
+  // console.log("deleteIndentAfterPO called (no-op). Items are managed via approved_indent_items.");
 };
 
 export const fetchItemList = async () => {
@@ -1329,7 +1329,7 @@ export const deleteSupersededLifecycleItems = async (shopName, itemNamesList = [
           .delete()
           .in("id", chunk);
       }
-      console.log(`✅ Permanently deleted ${idsToDelete.length} superseded in-process rows for shop "${shopName}".`);
+      // console.log(`✅ Permanently deleted ${idsToDelete.length} superseded in-process rows for shop "${shopName}".`);
     }
   } catch (err) {
     console.error("Error deleting superseded lifecycle items:", err);

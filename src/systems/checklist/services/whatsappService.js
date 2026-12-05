@@ -34,7 +34,7 @@ const formatPhoneNumber = (phone) => {
  */
 const getUserPhoneNumber = async (username) => {
     try {
-        console.log(`🔍 Fetching phone for user: "${username}"`);
+        // console.log(`🔍 Fetching phone for user: "${username}"`);
         const { data, error } = await supabase
             .from('users')
             .select('number')
@@ -67,7 +67,7 @@ const getUserPhoneNumber = async (username) => {
  */
 const sendWhatsAppMessage = async (phoneNumber, message, contactName = null) => {
     if (!WHATSAPP_ENABLED) {
-        console.log('🚫 WhatsApp sending is currently disabled.');
+        // console.log('🚫 WhatsApp sending is currently disabled.');
         return true;
     }
     try {

@@ -782,7 +782,7 @@ async function saveAttendanceToDB(
 
   if (error) throw error;
 
-  console.log(`[sync-attendance] UPSERT complete: ${data?.length ?? 0} rows affected`);
+  // console.log(`[sync-attendance] UPSERT complete: ${data?.length ?? 0} rows affected`);
   return data ?? [];
 }
 
@@ -824,7 +824,7 @@ Deno.serve(async (req: Request) => {
     fromDate = fromDate ?? todayIST;
     toDate = toDate ?? todayIST;
 
-    console.log(`[sync-attendance] Syncing ${fromDate} → ${toDate} (device: ${deviceFilter})`);
+    // console.log(`[sync-attendance] Syncing ${fromDate} → ${toDate} (device: ${deviceFilter})`);
 
     // 2. Initialise Supabase client
     const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
@@ -843,9 +843,9 @@ Deno.serve(async (req: Request) => {
     ]);
 
     const rosterList: ShiftRosterEntry[] = rosterResult.data || [];
-    console.log(
-      `[sync-attendance] Joining: ${joiningData.length}, DeviceMap: ${deviceMapping.length}, Roster: ${rosterList.length}`
-    );
+    // console.log(
+      // `[sync-attendance] Joining: ${joiningData.length}, DeviceMap: ${deviceMapping.length}, Roster: ${rosterList.length}`
+    // );
 
     // 4. Fetch raw device logs
     const devicesToQuery =
@@ -863,7 +863,7 @@ Deno.serve(async (req: Request) => {
     );
 
     const rawLogsData: RawLog[] = rawLogResponses.flat();
-    console.log(`[sync-attendance] Raw logs fetched: ${rawLogsData.length}`);
+    // console.log(`[sync-attendance] Raw logs fetched: ${rawLogsData.length}`);
 
     // 5. Filter logs to the exact date range
     const filteredLogs = rawLogsData.filter((log) => {

@@ -745,7 +745,7 @@ export const useChatStore = create((set, get) => ({
                 });
 
                 const resData = await response.json();
-                console.log("[WhatsApp Broadcast Media] Raw response for", cleanPhone, ":", resData);
+                // console.log("[WhatsApp Broadcast Media] Raw response for", cleanPhone, ":", resData);
 
                 if (response.ok && resData.success) {
                   const parsedId = resData.data?.msgId || resData.data?.id || resData.id || resData.messageId;
@@ -837,7 +837,7 @@ export const useChatStore = create((set, get) => ({
               });
 
               const resData = await response.json();
-              console.log("[WhatsApp Broadcast Text] Raw response for", cleanPhone, ":", resData);
+              // console.log("[WhatsApp Broadcast Text] Raw response for", cleanPhone, ":", resData);
 
               if (response.ok && resData.success) {
                 const parsedId = resData.data?.msgId || resData.data?.id || resData.id || resData.messageId;
@@ -1082,7 +1082,7 @@ export const useChatStore = create((set, get) => ({
         });
 
         const resData = await response.json();
-        console.log('[WhatsApp Direct Send] Response:', resData);
+        // console.log('[WhatsApp Direct Send] Response:', resData);
 
         if (response.ok && resData.success) {
           const parsedId = resData.data?.msgId || resData.data?.id || resData.id;
@@ -1286,7 +1286,7 @@ export const useChatStore = create((set, get) => ({
         });
 
         const resData = await response.json();
-        console.log(`[WhatsApp System Send] Response for ${cleanPhone}:`, resData);
+        // console.log(`[WhatsApp System Send] Response for ${cleanPhone}:`, resData);
 
         if (response.ok && resData.success) {
           const parsedId = resData.data?.msgId || resData.data?.id || resData.id || resData.messageId;

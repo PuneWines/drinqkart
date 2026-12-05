@@ -1397,7 +1397,7 @@ const AttendanceDaily = () => {
 
       if (error) throw error;
 
-      console.log(`UPSERT complete: ${data?.length || 0} rows affected`);
+      // console.log(`UPSERT complete: ${data?.length || 0} rows affected`);
       return data || [];
     } catch (err) {
       console.error('Error saving to Supabase:', err);
@@ -1468,7 +1468,7 @@ const AttendanceDaily = () => {
 
     setSyncing(false);
     if (successCount > 0) {
-      console.log(`Synced ${successCount} changed records to Formatted_Attendance Sheet. ${failCount} failed.`);
+      // console.log(`Synced ${successCount} changed records to Formatted_Attendance Sheet. ${failCount} failed.`);
     }
   };
 
@@ -1526,16 +1526,16 @@ const AttendanceDaily = () => {
       const mergedRaw = [...withoutToday, ...todayData];
       const merged = mergedRaw.map(normalizeAttendanceRecord);
 
-      console.log('🔍 [fetchAttendanceFromDB] Debugging Info:', {
-        todayDate,
-        startDateStr,
-        endDateStr,
-        monthDataLength: monthData.length,
-        todayDataLength: todayData.length,
-        withoutTodayLength: withoutToday.length,
-        mergedLength: merged.length,
-        recordsOnJune28: merged.filter(r => r.attendance_date === '2026-06-28')
-      });
+      // console.log('🔍 [fetchAttendanceFromDB] Debugging Info:', {
+        // todayDate,
+        // startDateStr,
+        // endDateStr,
+        // monthDataLength: monthData.length,
+        // todayDataLength: todayData.length,
+        // withoutTodayLength: withoutToday.length,
+        // mergedLength: merged.length,
+        // recordsOnJune28: merged.filter(r => r.attendance_date === '2026-06-28')
+      // });
 
       setAttendanceData(merged);
 
@@ -1570,7 +1570,7 @@ const AttendanceDaily = () => {
       await fetchLeavesData();
       await fetchHolidaysData(startDateStr);
 
-      console.log(`Loaded ${merged.length} records (month: ${withoutToday.length} + today: ${todayData.length})`);
+      // console.log(`Loaded ${merged.length} records (month: ${withoutToday.length} + today: ${todayData.length})`);
     } catch (err) {
       console.error('Error fetching from Supabase:', err);
       setError(err.message);

@@ -76,7 +76,7 @@ const TASKS = [
 ];
 
 async function seed() {
-  console.log('Starting seed process for hr_learning_tasks...');
+  // console.log('Starting seed process for hr_learning_tasks...');
   const payload = TASKS.map(t => ({
     id: t.id,
     level: t.level,
@@ -94,7 +94,7 @@ async function seed() {
   if (error) {
     console.error('Seeding error:', error);
   } else {
-    console.log('SUCCESS! Populated', data ? data.length : 0, 'tasks into Supabase table: hr_learning_tasks');
+    // console.log('SUCCESS! Populated', data ? data.length : 0, 'tasks into Supabase table: hr_learning_tasks');
   }
 }
 

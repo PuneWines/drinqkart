@@ -251,7 +251,7 @@ export const fetchPendingEAApprovals = async () => {
 };
 
 export const approveEATaskV2 = async (id, doneId) => {
-    console.log("APPROVING EA TASK WITH ID:", id, "DONE_ID:", doneId);
+    // console.log("APPROVING EA TASK WITH ID:", id, "DONE_ID:", doneId);
     try {
         const username = localStorage.getItem("user-name") || "Admin";
         const now = new Date(new Date().getTime() + (330 * 60000)).toISOString().replace('Z', '+05:30');

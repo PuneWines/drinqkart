@@ -92,7 +92,7 @@ export default function LeaveManagement() {
         .eq('employee_id', employeeId)
 
       if (error) throw error
-      console.log(`Employee ${employeeId} status updated to ${newStatus}`)
+      // console.log(`Employee ${employeeId} status updated to ${newStatus}`)
 
       // Refresh employees list
       await fetchActiveEmployees()

@@ -87,7 +87,7 @@ const HolidayListPage = () => {
                 }
             });
 
-            console.log(`Cleaned up tasks for holiday: ${selectedDate}`);
+            // console.log(`Cleaned up tasks for holiday: ${selectedDate}`);
 
             setNewHoliday({ holiday_date: '', holiday_name: '' });
             fetchHolidays();

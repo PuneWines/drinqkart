@@ -123,7 +123,7 @@ const sendWhatsAppMessage = async (phoneNumber, message, contactName = null) => 
         }
 
         if (status === 'sent') {
-            console.log('✅ Daily reminder WhatsApp message sent to:', formattedPhone);
+            // console.log('✅ Daily reminder WhatsApp message sent to:', formattedPhone);
         } else {
             console.error('❌ Daily reminder WhatsApp message failed for:', formattedPhone, errorMessage);
         }
@@ -136,7 +136,7 @@ const sendWhatsAppMessage = async (phoneNumber, message, contactName = null) => 
 };
 
 export const runDailyReminders = async () => {
-    console.log('⏳ Running Daily Task Reminder...');
+    // console.log('⏳ Running Daily Task Reminder...');
     try {
         // 1. Fetch all users
         const { data: users, error: userError } = await supabase.from('users').select('user_name, number');
@@ -218,7 +218,7 @@ export const runDailyReminders = async () => {
             }
         }
         
-        console.log('✅ Daily Task Reminder Finished!');
+        // console.log('✅ Daily Task Reminder Finished!');
 
     } catch (error) {
         console.error('Error executing reminders:', error);
@@ -227,7 +227,7 @@ export const runDailyReminders = async () => {
 
 export const startDailyRemindersCron = () => {
     // Schedule task between 9 am and 10 am, e.g., 9:30 AM every day
-    console.log('⏰ Initializing Daily Task Reminder Cron Job (runs at 09:30 AM)');
+    // console.log('⏰ Initializing Daily Task Reminder Cron Job (runs at 09:30 AM)');
 
     cron.schedule('30 9 * * *', async () => {
         await runDailyReminders();

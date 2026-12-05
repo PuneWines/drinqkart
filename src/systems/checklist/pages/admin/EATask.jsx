@@ -506,7 +506,7 @@ export default function EATask() {
             // If it's not a holiday, we allow it for EA tasks even if not in working_day_calender
             // This enables assigning tasks beyond the current calendar range (e.g. after Feb 2027)
             if (!isW) {
-                console.log(`Allowing EA Task for non-calendar date: ${dateStr}`);
+                // console.log(`Allowing EA Task for non-calendar date: ${dateStr}`);
             }
         }
 

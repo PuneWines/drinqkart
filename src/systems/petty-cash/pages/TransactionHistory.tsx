@@ -423,7 +423,7 @@ export default function TransactionHistory() {
 
   const fetchPettyCashTransactions = async () => {
     try {
-      console.log("Fetching petty cash transactions from Supabase...");
+      // console.log("Fetching petty cash transactions from Supabase...");
       const { data, error } = await supabase
         .from('petty_cash_expense')
         .select('*')
@@ -479,7 +479,7 @@ export default function TransactionHistory() {
 
   const fetchCashTallyEntries = async () => {
     try {
-      console.log("Fetching cash tally entries from all counters via Supabase...");
+      // console.log("Fetching cash tally entries from all counters via Supabase...");
       const { data, error } = await supabase
         .from('petty_cash_tallies')
         .select('*')

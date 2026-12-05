@@ -1551,13 +1551,13 @@ export const fetchCompleteChecklistDataByDateRangeApi = async (
   statusFilter = 'all'
 ) => {
   try {
-    console.log('🚀 Fetching COMPLETE checklist data for date range:', {
-      startDate,
-      endDate,
-      staffFilter,
-      shopFilter,
-      statusFilter
-    });
+    // console.log('🚀 Fetching COMPLETE checklist data for date range:', {
+      // startDate,
+      // endDate,
+      // staffFilter,
+      // shopFilter,
+      // statusFilter
+    // });
 
     const allData = [];
     let page = 1;
@@ -1573,10 +1573,10 @@ export const fetchCompleteChecklistDataByDateRangeApi = async (
       statusFilter
     );
 
-    console.log(`📈 Expected total records: ${totalCount}`);
+    // console.log(`📈 Expected total records: ${totalCount}`);
 
     while (hasMore) {
-      console.log(`📄 Fetching page ${page}...`);
+      // console.log(`📄 Fetching page ${page}...`);
 
       const data = await fetchChecklistDataByDateRangeApi(
         startDate,
@@ -1590,18 +1590,18 @@ export const fetchCompleteChecklistDataByDateRangeApi = async (
 
       if (data && data.length > 0) {
         allData.push(...data);
-        console.log(`📊 Page ${page}: ${data.length} records | Total: ${allData.length}/${totalCount}`);
+        // console.log(`📊 Page ${page}: ${data.length} records | Total: ${allData.length}/${totalCount}`);
 
         // Stop if we've reached the end or got all expected data
         if (data.length < limit || allData.length >= totalCount) {
           hasMore = false;
-          console.log(`✅ Reached end of data at page ${page}`);
+          // console.log(`✅ Reached end of data at page ${page}`);
         } else {
           page++;
         }
       } else {
         hasMore = false;
-        console.log(`🛑 No more data at page ${page}`);
+        // console.log(`🛑 No more data at page ${page}`);
       }
 
       // Safety limit
@@ -1611,7 +1611,7 @@ export const fetchCompleteChecklistDataByDateRangeApi = async (
       }
     }
 
-    console.log(`🎉 Successfully fetched ALL ${allData.length} records`);
+    // console.log(`🎉 Successfully fetched ALL ${allData.length} records`);
 
     // Verify count
     if (totalCount && allData.length !== totalCount) {

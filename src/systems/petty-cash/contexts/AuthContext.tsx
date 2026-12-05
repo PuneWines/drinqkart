@@ -211,7 +211,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const searchName = user.username || user.name;
     if (!searchName) return;
     setIsSyncing(true);
-    console.log(`[AuthContext] Refreshing data for: ${searchName} via Supabase...`);
+    // console.log(`[AuthContext] Refreshing data for: ${searchName} via Supabase...`);
 
     try {
       let data: any = null;
@@ -257,7 +257,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             prev.name !== name;
 
           if (hasChanged) {
-            console.log("[AuthContext] User permissions updated from Supabase.");
+            // console.log("[AuthContext] User permissions updated from Supabase.");
             return {
               ...prev,
               name,
@@ -282,7 +282,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const inputUser = username.trim().toLowerCase();
     const inputPass = password.trim();
 
-    console.log(`[AuthContext] Supabase login attempt for: "${inputUser}"`);
+    // console.log(`[AuthContext] Supabase login attempt for: "${inputUser}"`);
 
     try {
       let data: any = null;
@@ -340,7 +340,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         };
 
         setUserState(userData);
-        console.log(`[AuthContext] Supabase Login SUCCESS for: ${name}`);
+        // console.log(`[AuthContext] Supabase Login SUCCESS for: ${name}`);
         return { success: true };
       }
 
@@ -596,12 +596,12 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         }
       });
       if (counters.length > 0) {
-        console.log('[Counter Access Debug] Frontend allowedCounters state from assigned user permissions:', counters);
+        // console.log('[Counter Access Debug] Frontend allowedCounters state from assigned user permissions:', counters);
         return counters;
       }
     }
 
-    console.log('[Counter Access Debug] Frontend allowedCounters fallback to defaultAll:', defaultAll);
+    // console.log('[Counter Access Debug] Frontend allowedCounters fallback to defaultAll:', defaultAll);
     return defaultAll;
   };
 

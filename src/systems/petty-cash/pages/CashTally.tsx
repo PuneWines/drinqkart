@@ -404,12 +404,12 @@ export default function CashTally({
           const u = JSON.parse(userStr);
           if (u && Array.isArray(u.counter_access) && u.counter_access.length > 0) {
             const arr = u.counter_access.map((c: any) => String(c).trim().toUpperCase());
-            console.log('[Counter Access Debug] CashTally modal allowedCounters state from currentUser.counter_access:', arr);
+            // console.log('[Counter Access Debug] CashTally modal allowedCounters state from currentUser.counter_access:', arr);
             return arr;
           }
           if (u && Array.isArray(u.counterAccess) && u.counterAccess.length > 0) {
             const arr = u.counterAccess.map((c: any) => String(c).trim().toUpperCase());
-            console.log('[Counter Access Debug] CashTally modal allowedCounters state from currentUser.counterAccess:', arr);
+            // console.log('[Counter Access Debug] CashTally modal allowedCounters state from currentUser.counterAccess:', arr);
             return arr;
           }
         }
@@ -423,7 +423,7 @@ export default function CashTally({
           const hr = JSON.parse(hrUserStr);
           if (hr && Array.isArray(hr.counter_access) && hr.counter_access.length > 0) {
             const arr = hr.counter_access.map((c: any) => String(c).trim().toUpperCase());
-            console.log('[Counter Access Debug] CashTally modal allowedCounters state from hr_user:', arr);
+            // console.log('[Counter Access Debug] CashTally modal allowedCounters state from hr_user:', arr);
             return arr;
           }
         }
@@ -432,7 +432,7 @@ export default function CashTally({
       }
 
       const parsed = getAllowedCounters();
-      console.log('[Counter Access Debug] CashTally modal allowedCounters state from getAllowedCounters():', parsed);
+      // console.log('[Counter Access Debug] CashTally modal allowedCounters state from getAllowedCounters():', parsed);
       return parsed;
     };
 

@@ -92,7 +92,7 @@ export const sendIndentApprovalNotification = async (
   requestTypes,
 ) => {
   try {
-    console.log("[WhatsApp] Sending indent approval notification...");
+    // console.log("[WhatsApp] Sending indent approval notification...");
     // Build the approval URL pointing to the pharmacy approval page
     const approvalUrl = `${window.location.origin}/admin/pharmacy/approval`;
 
@@ -109,10 +109,10 @@ export const sendIndentApprovalNotification = async (
     const failed = results.filter((r) => !r.success).map((r) => r.number);
 
     if (successful.length > 0) {
-      console.log(
-        "[WhatsApp] Indent approval notification sent to",
-        successful.join(", "),
-      );
+      // console.log(
+        // "[WhatsApp] Indent approval notification sent to",
+        // successful.join(", "),
+      // );
     }
     if (failed.length > 0) {
       console.warn(
@@ -134,9 +134,9 @@ export const sendDepartmentalIndentApprovalNotification = async (
   requestTypes,
 ) => {
   try {
-    console.log(
-      "[WhatsApp] Sending departmental indent approval notification...",
-    );
+    // console.log(
+      // "[WhatsApp] Sending departmental indent approval notification...",
+    // );
     const approvalUrl = `${window.location.origin}/admin/pharmacy/approval`;
 
     const requestTypeLabels = [];
@@ -229,7 +229,7 @@ MIS`;
  */
 export const sendDressingNotification = async (dressingData, patientData) => {
   try {
-    console.log("[WhatsApp] Sending dressing notification...");
+    // console.log("[WhatsApp] Sending dressing notification...");
     const patientId =
       dressingData.patient_id || dressingData.patientId || dressingData.id;
     // Build the complete URL pointing to the dressing page
@@ -245,7 +245,7 @@ export const sendDressingNotification = async (dressingData, patientData) => {
     const success = await sendWhatsAppMessage(DRESSING_PHONE_NUMBER, message);
 
     if (success) {
-      console.log("[WhatsApp] Dressing notification sent successfully");
+      // console.log("[WhatsApp] Dressing notification sent successfully");
     } else {
       console.warn("[WhatsApp] Failed to send dressing notification");
     }
@@ -315,7 +315,7 @@ export const sendOTNotification = async (
   isUpdate = false,
 ) => {
   try {
-    console.log("[WhatsApp] Sending OT notification...");
+    // console.log("[WhatsApp] Sending OT notification...");
     // Build the complete URL pointing to the OT page
     const completeUrl = `${window.location.origin}/admin/ot/assign-ot-time`;
 
@@ -332,7 +332,7 @@ export const sendOTNotification = async (
     const failed = results.filter((r) => !r.success).map((r) => r.number);
 
     if (successful.length > 0) {
-      console.log("[WhatsApp] OT notification sent to", successful.join(", "));
+      // console.log("[WhatsApp] OT notification sent to", successful.join(", "));
     }
     if (failed.length > 0) {
       console.warn(
@@ -458,7 +458,7 @@ const resolveShopName = async (poNumber) => {
  */
 export const sendPOConfirmationMessage = async (phoneNumber, vendorName, poNumber, portalLink, companyName, totalQty, pdfUrl) => {
   try {
-    console.log("[WhatsApp] Sending PO confirmation notification...");
+    // console.log("[WhatsApp] Sending PO confirmation notification...");
     const shopName = await resolveShopName(poNumber);
     const finalShopName = shopName || companyName || '';
 
@@ -475,7 +475,7 @@ Please click on above link to see orders`;
     const success = await sendWhatsAppMessage(phoneNumber, message, vendorName);
 
     if (success) {
-      console.log("[WhatsApp] PO confirmation sent to", phoneNumber);
+      // console.log("[WhatsApp] PO confirmation sent to", phoneNumber);
     } else {
       console.warn("[WhatsApp] Failed to send PO confirmation to", phoneNumber);
     }
@@ -499,7 +499,7 @@ Please click on above link to see orders`;
  */
 export const sendTransporterConfirmationMessage = async (phoneNumber, poNumber, portalLink, companyName, vendorName, pdfUrl) => {
   try {
-    console.log("[WhatsApp] Sending Transporter confirmation notification...");
+    // console.log("[WhatsApp] Sending Transporter confirmation notification...");
     const transporterName = await resolveTransporterName(phoneNumber);
     const shopName = await resolveShopName(poNumber);
     const finalShopName = shopName || companyName || '';
@@ -521,7 +521,7 @@ Please click on above link to see details
     const success = await sendWhatsAppMessage(phoneNumber, message, transporterName);
 
     if (success) {
-      console.log("[WhatsApp] Transporter confirmation sent to", phoneNumber);
+      // console.log("[WhatsApp] Transporter confirmation sent to", phoneNumber);
     } else {
       console.warn("[WhatsApp] Failed to send Transporter confirmation to", phoneNumber);
     }
@@ -545,7 +545,7 @@ Please click on above link to see details
  */
 export const sendReceiverConfirmationMessage = async (phoneNumber, poNumber, portalLink, companyName, vendorName, pdfUrl) => {
   try {
-    console.log("[WhatsApp] Sending Receiver confirmation notification...");
+    // console.log("[WhatsApp] Sending Receiver confirmation notification...");
     const receiverName = await resolveReceiverName(phoneNumber);
     const shopName = await resolveShopName(poNumber);
     const finalShopName = shopName || companyName || '';
@@ -565,7 +565,7 @@ Please click on above link to see details`;
     const success = await sendWhatsAppMessage(phoneNumber, message, receiverName);
 
     if (success) {
-      console.log("[WhatsApp] Receiver confirmation sent to", phoneNumber);
+      // console.log("[WhatsApp] Receiver confirmation sent to", phoneNumber);
     } else {
       console.warn("[WhatsApp] Failed to send Receiver confirmation to", phoneNumber);
     }

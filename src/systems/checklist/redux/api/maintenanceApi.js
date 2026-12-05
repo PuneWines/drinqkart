@@ -18,7 +18,7 @@ const parseJsonIfNeeded = (val) => {
 export const fetchMaintenanceDataSortByDate = async (page = 1, limit = 50, searchTerm = '', frequency = '', dateFilter = 'all') => {
     const role = (localStorage.getItem('role') || "").toLowerCase();
     const username = localStorage.getItem('user-name');
-    console.log(`DEBUG: fetchMaintenanceDataSortByDate - Role: ${role}, User: ${username}, Page: ${page}, Frequency: ${frequency}`);
+    // console.log(`DEBUG: fetchMaintenanceDataSortByDate - Role: ${role}, User: ${username}, Page: ${page}, Frequency: ${frequency}`);
 
     try {
         const from = (page - 1) * limit;
@@ -44,7 +44,7 @@ export const fetchMaintenanceDataSortByDate = async (page = 1, limit = 50, searc
         const roleLower = (localStorage.getItem('role') || '').toLowerCase().trim();
 
         if (roleLower === 'user' && username) {
-            console.log(`DEBUG: Applying user filter for ${username}`);
+            // console.log(`DEBUG: Applying user filter for ${username}`);
             query = query.eq('name', username);
         } else if (isUserShopScoped()) {
             // Admin: strictly limited to their assigned shop(s)
@@ -93,7 +93,7 @@ export const fetchMaintenanceDataSortByDate = async (page = 1, limit = 50, searc
             return { data: [], totalCount: 0 };
         }
 
-        console.log(`DEBUG: fetchMaintenanceDataSortByDate Result: ${data?.length || 0} pending tasks found. Total count: ${count}`);
+        // console.log(`DEBUG: fetchMaintenanceDataSortByDate Result: ${data?.length || 0} pending tasks found. Total count: ${count}`);
 
         const cleanedData = (data || []).map(row => ({
             ...row,
@@ -126,7 +126,7 @@ export const fetchMaintenanceDataForHistory = async (page = 1, searchTerm = '') 
         // .not('status', 'is', null)
         // .range(start, start + itemsPerPage - 1);
 
-        console.log(`Fetching Maintenance History: Page ${page}, Role: ${role}, User: ${username}`);
+        // console.log(`Fetching Maintenance History: Page ${page}, Role: ${role}, User: ${username}`);
 
         if (searchTerm && searchTerm.trim() !== '') {
             const searchValue = searchTerm.trim();
@@ -166,7 +166,7 @@ export const fetchMaintenanceDataForHistory = async (page = 1, searchTerm = '') 
         return cleanedData;
 
     } catch (error) {
-        console.log("Error from Supabase", error);
+        // console.log("Error from Supabase", error);
         return [];
     }
 };
@@ -175,7 +175,7 @@ export const fetchMaintenanceDataForHistory = async (page = 1, searchTerm = '') 
 export const fetchAllMaintenanceTasksForDashboard = async (page = 1, limit = 1000) => {
     const role = (localStorage.getItem('role') || "").toLowerCase();
     const username = localStorage.getItem('user-name');
-    console.log(`DEBUG: fetchAllMaintenanceTasksForDashboard - Role: ${role}, User: ${username}`);
+    // console.log(`DEBUG: fetchAllMaintenanceTasksForDashboard - Role: ${role}, User: ${username}`);
 
     try {
         const from = (page - 1) * limit;
@@ -190,7 +190,7 @@ export const fetchAllMaintenanceTasksForDashboard = async (page = 1, limit = 100
 
         // Apply role-based filtering
         if (role === 'user' && username) {
-            console.log(`DEBUG: Applying user filter for ${username}`);
+            // console.log(`DEBUG: Applying user filter for ${username}`);
             query = query.eq('name', username);
         }
 
@@ -201,9 +201,9 @@ export const fetchAllMaintenanceTasksForDashboard = async (page = 1, limit = 100
             return { data: [], totalCount: 0 };
         }
 
-        console.log(`DEBUG: fetchAllMaintenanceTasksForDashboard Result: ${data?.length || 0} tasks found. Total count: ${count}`);
+        // console.log(`DEBUG: fetchAllMaintenanceTasksForDashboard Result: ${data?.length || 0} tasks found. Total count: ${count}`);
         if (data?.length > 0) {
-            console.log("DEBUG: Sample Task IDs:", data.slice(0, 3).map(t => t.id));
+            // console.log("DEBUG: Sample Task IDs:", data.slice(0, 3).map(t => t.id));
         }
 
         const cleanedData = (data || []).map(row => ({
@@ -275,7 +275,7 @@ export const updateMaintenanceData = async (submissionData) => {
 
 export const postMaintenanceTaskApi = async (taskData) => {
     try {
-        console.log("Attempting to insert maintenance task:", taskData);
+        // console.log("Attempting to insert maintenance task:", taskData);
         // Map any description/audio fields if they come from UI in different names
         const payload = Array.isArray(taskData)
             ? taskData.map(t => {
@@ -297,7 +297,7 @@ export const postMaintenanceTaskApi = async (taskData) => {
             console.error("Error details:", error.message, error.details, error.hint);
             throw error;
         }
-        console.log("Successfully created maintenance task:", data);
+        // console.log("Successfully created maintenance task:", data);
         return data;
     } catch (error) {
         console.error("Exception in postMaintenanceTaskApi:", error);

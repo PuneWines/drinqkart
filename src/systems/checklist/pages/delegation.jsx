@@ -755,7 +755,7 @@ function DelegationDataPage() {
         };
       });
 
-      console.log("Selected Data for submission:", selectedData);
+      // console.log("Selected Data for submission:", selectedData);
 
       const action = await dispatch(
         insertDelegationDoneAndUpdate({
