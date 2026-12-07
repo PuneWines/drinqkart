@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { supabase as baseSupabase } from "../lib/supabase";
+import { loginPurchasePortal, getPortalSupabaseClient, getStoredPurchaseToken } from "../utils/portalAuth";
+const supabase = new Proxy({}, { get: (_, prop) => getPortalSupabaseClient("vendor")[prop] });
 import { deleteSupersededLifecycleItems } from "../services/purchaseOrderService";
 import { dashboardSyncService } from "../services/dashboardSyncService";
 import { 
@@ -107,6 +109,13 @@ const VendorPortal = () => {
       return;
     }
     const last10 = cleanInput.slice(-10);
+
+    try {
+      await loginPurchasePortal({ phone: last10, portalType: "vendor" });
+    } catch (tokenErr) {
+      setPhoneAuthError(tokenErr?.message || "Unauthorized: phone number not registered.");
+      return;
+    }
 
     const contacts = Array.isArray(vendorData?.district_contacts) ? vendorData.district_contacts : [];
     
@@ -306,6 +315,10 @@ const VendorPortal = () => {
   // Fetch Vendor details and purchase orders
   const fetchPortalData = async (silent = false, authOverride = null) => {
     try {
+      if (!getStoredPurchaseToken("vendor")) {
+        setLoading(false);
+        return;
+      }
       if (!silent) setLoading(true);
       setError(null);
 

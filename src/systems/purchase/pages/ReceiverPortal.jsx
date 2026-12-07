@@ -1,6 +1,8 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
-import { supabase } from "../lib/supabase";
+import { getPortalSupabaseClient, getStoredPurchaseToken } from "../utils/portalAuth";
+import PortalPhoneGate from "../components/PortalPhoneGate";
+const supabase = new Proxy({}, { get: (_, prop) => getPortalSupabaseClient("receiver")[prop] });
 import { deleteSupersededLifecycleItems } from "../services/purchaseOrderService";
 import { dashboardSyncService } from "../services/dashboardSyncService";
 import { 
@@ -63,6 +65,10 @@ const ReceiverPortal = () => {
   // Fetch Receiver details and purchase orders
   const fetchPortalData = async () => {
     try {
+      if (!getStoredPurchaseToken("receiver")) {
+        setLoading(false);
+        return;
+      }
       setLoading(true);
       setError(null);
 
@@ -402,6 +408,16 @@ const ReceiverPortal = () => {
         <Loader2 className="animate-spin text-indigo-600 mb-4" size={40} />
         <p className="text-slate-600 font-medium">Loading Receiver Portal dashboard...</p>
       </div>
+    );
+  }
+
+  if (!getStoredPurchaseToken("receiver")) {
+    return (
+      <PortalPhoneGate
+        portalType="receiver"
+        title="Receiver Verification Portal"
+        onSuccess={fetchPortalData}
+      />
     );
   }
 
