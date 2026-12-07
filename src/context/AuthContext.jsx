@@ -467,6 +467,38 @@ export const AuthProvider = ({ children }) => {
   }, []);
 
   const tryChecklistLogin = async (trimmedInput, password, selectedRole = null) => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+    if (supabaseUrl && supabaseAnonKey) {
+      try {
+        const res = await fetch(`${supabaseUrl}/functions/v1/auth-login`, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            apikey: supabaseAnonKey,
+            Authorization: `Bearer ${supabaseAnonKey}`,
+          },
+          body: JSON.stringify({ identifier: trimmedInput, password }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (res.ok && data?.success && data?.token && data?.user) {
+          try {
+            localStorage.setItem("drinqkart_auth_token", data.token);
+          } catch {}
+          return { success: true, user: data.user };
+        }
+        if (res.status === 401 || res.status === 403) {
+          return {
+            success: false,
+            isInactive: Boolean(data?.isInactive),
+            message: data?.message || "Invalid mobile number or password",
+          };
+        }
+      } catch (edgeErr) {
+        console.warn("auth-login edge function fallback:", edgeErr?.message);
+      }
+    }
+
     const cleanDigits = trimmedInput.replace(/\D/g, "");
 
     // 1. Resolve candidate user accounts by matching entered input against employee_id, user_name, email_id or number
