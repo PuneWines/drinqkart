@@ -252,28 +252,47 @@ const isAllowedPreLoginSupabaseRequest = (req, subPath) => {
 };
 
 // Supabase REST/Functions/Storage proxy using server-side SUPABASE_SERVICE_ROLE_KEY
+app.post("/api/auth/set-token", express.json(), (req, res) => {
+  const token = req.body?.token;
+  if (!token) return res.status(400).json({ error: "token required" });
+  const isProd = process.env.NODE_ENV === "production";
+  res.setHeader(
+    "Set-Cookie",
+    `drinqkart_jwt=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax${isProd ? "; Secure" : ""}`
+  );
+  return res.json({ success: true });
+});
+
 // Placed before express.json() with express.raw() so multipart/form-data and binary uploads pass through untouched
 app.all("/api/supabase/*", express.raw({ type: "*/*", limit: "50mb" }), async (req, res) => {
   const supabaseUrl = process.env.VITE_SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
+  const anonKey = process.env.VITE_SUPABASE_ANON_KEY;
   const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-  if (!supabaseUrl || !serviceKey) {
+  const cookies = parseCookies(req);
+  const jwtCookie = cookies.drinqkart_jwt ? decodeURIComponent(cookies.drinqkart_jwt) : null;
+
+  if (!supabaseUrl || (!jwtCookie && !serviceKey)) {
     return res.status(500).json({ error: "SUPABASE_SERVICE_ROLE_KEY is not configured in .env" });
   }
 
   const subPath = req.originalUrl.replace(/^\/api\/supabase/, "");
   if (!isAllowedPreLoginSupabaseRequest(req, subPath)) {
-    const cookies = parseCookies(req);
     const session = verifySessionToken(cookies[SESSION_COOKIE_NAME]);
-    if (!session) {
+    if (!session && !jwtCookie) {
       return res.status(401).json({ error: "Unauthorized: valid session cookie required" });
     }
   }
   try {
     const targetUrl = `${supabaseUrl}${subPath}`;
-    const forwardHeaders = {
-      apikey: serviceKey,
-      Authorization: `Bearer ${serviceKey}`,
-    };
+    const forwardHeaders = jwtCookie && anonKey
+      ? {
+          apikey: anonKey,
+          Authorization: `Bearer ${jwtCookie}`,
+        }
+      : {
+          apikey: serviceKey,
+          Authorization: `Bearer ${serviceKey}`,
+        };
     if (req.headers["content-type"]) forwardHeaders["content-type"] = req.headers["content-type"];
     if (req.headers["accept"]) forwardHeaders["accept"] = req.headers["accept"];
     if (req.headers["prefer"]) forwardHeaders["prefer"] = req.headers["prefer"];

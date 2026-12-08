@@ -483,7 +483,12 @@ export const AuthProvider = ({ children }) => {
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.success && data?.token && data?.user) {
           try {
-            localStorage.setItem("drinqkart_auth_token", data.token);
+            await fetch("/api/auth/set-token", {
+              method: "POST",
+              headers: { "Content-Type": "application/json" },
+              credentials: "include",
+              body: JSON.stringify({ token: data.token }),
+            });
           } catch {}
           return { success: true, user: data.user };
         }
