@@ -732,6 +732,7 @@ const VendorPortal = () => {
         poId,
         statusType: "trader",
         statusValue: allRejected ? "no" : "yes",
+        client: supabase,
       });
 
       if (isTransporterSkipped && !allRejected) {
@@ -739,6 +740,7 @@ const VendorPortal = () => {
           poId,
           statusType: "transporter",
           statusValue: "yes",
+          client: supabase,
         });
       }
 

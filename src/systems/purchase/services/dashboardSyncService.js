@@ -83,7 +83,7 @@ export const dashboardSyncService = {
    */
   async syncIndentDeleted(indentId) {
     if (!indentId) return;
-    const { error } = await supabase
+    const { error } = await client
       .from("purchase_dashboard")
       .delete()
       .eq("indent_id", String(indentId))
@@ -584,7 +584,7 @@ export const dashboardSyncService = {
    * 5. DOWNSTREAM PORTAL SUBMISSIONS:
    * Updates trader_status, transporter_status, or receiver_status by po_id.
    */
-  async syncPortalStatus({ poId, statusType, statusValue }) {
+  async syncPortalStatus({ poId, statusType, statusValue, client = supabase }) {
     if (!poId || !statusType) return;
     const now = new Date().toISOString();
     const updatePayload = { updated_at: now };
@@ -597,7 +597,7 @@ export const dashboardSyncService = {
       updatePayload.receiver_status = statusValue;
     }
 
-    const { error } = await supabase
+    const { error } = await client
       .from("purchase_dashboard")
       .update(updatePayload)
       .eq("po_id", poId);

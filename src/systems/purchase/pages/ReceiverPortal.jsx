@@ -375,17 +375,31 @@ const ReceiverPortal = () => {
 
       if (dbError) throw dbError;
 
-      // Sync to purchase_dashboard with atomicity
-      await dashboardSyncService.syncPortalStatus({
-        poId,
-        statusType: "receiver",
-        statusValue: status,
-      });
+      try {
+        // Sync to purchase_dashboard using the portal's authenticated client
+        await dashboardSyncService.syncPortalStatus({
+          poId,
+          statusType: "receiver",
+          statusValue: status,
+          client: supabase,
+        });
 
-      // Clean up superseded held rows for items in this PO
-      const itemNames = items.map(i => i.itemName).filter(Boolean);
-      if (po.shop_name && itemNames.length > 0) {
-        await deleteSupersededLifecycleItems(po.shop_name, itemNames);
+        // Clean up superseded held rows for items in this PO
+        const itemNames = items.map(i => i.itemName).filter(Boolean);
+        if (po.shop_name && itemNames.length > 0) {
+          await deleteSupersededLifecycleItems(po.shop_name, itemNames);
+        }
+      } catch (syncErr) {
+        // Roll back purchase_purchase_orders so it's all-or-nothing
+        await supabase
+          .from("purchase_purchase_orders")
+          .update({
+            receiver_status: po.receiver_status ?? null,
+            receiver_remarks: po.receiver_remarks ?? null,
+            received_items: po.received_items ?? null,
+          })
+          .eq("id", poId);
+        throw syncErr;
       }
 
       setSuccessPoIds(prev => ({ ...prev, [poId]: true }));

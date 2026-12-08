@@ -316,6 +316,7 @@ const TransporterPortal = () => {
         poId,
         statusType: "transporter",
         statusValue: status,
+        client: supabase,
       });
 
       if (status === "no") {
