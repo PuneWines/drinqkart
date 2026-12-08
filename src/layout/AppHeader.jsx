@@ -314,10 +314,9 @@ const AppHeader = ({ isMobileMenuOpen, onToggleMobileMenu }) => {
               <span className="font-semibold capitalize font-sans group-hover:underline">{userName}</span>
             </Link>
 
-            <button
-              type="button"
-              onClick={handleOpenWhatsAppLiveChats}
-              title="Open 💬 WhatsApp Live Chats"
+            <Link
+              to="/systems/profile"
+              title="View Profile & Settings"
               className="w-8 h-8 rounded-full bg-[#2C1D11] text-[#C9A84C] flex items-center justify-center font-bold text-xs uppercase shadow-sm border border-[#C9A84C]/40 hover:scale-110 active:scale-95 transition-all cursor-pointer overflow-hidden shrink-0 group focus:outline-none"
             >
               {profileImage && !imgError ? (
@@ -330,7 +329,7 @@ const AppHeader = ({ isMobileMenuOpen, onToggleMobileMenu }) => {
               ) : (
                 userName.slice(0, 2)
               )}
-            </button>
+            </Link>
           </div>
 
           <div className="h-5 w-px bg-gray-200" />
