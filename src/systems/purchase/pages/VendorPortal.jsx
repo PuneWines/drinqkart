@@ -86,11 +86,8 @@ const VendorPortal = () => {
   // Authorization check: If vendor has district contacts, require authorizedDistrict; otherwise require authorizedContact
   const isAuthorized = useMemo(() => {
     if (!vendorData) return false;
-    const contacts = Array.isArray(vendorData?.district_contacts) ? vendorData.district_contacts : [];
-    if (contacts.length > 0) {
-      return Boolean(authorizedDistrict);
-    }
-    return Boolean(authorizedContact);
+    if (authorizedContact || authorizedDistrict) return true;
+    return false;
   }, [vendorData, authorizedDistrict, authorizedContact]);
 
   useEffect(() => {
@@ -117,7 +114,21 @@ const VendorPortal = () => {
       return;
     }
 
-    const contacts = Array.isArray(vendorData?.district_contacts) ? vendorData.district_contacts : [];
+    let activeVendor = vendorData;
+    if (!activeVendor) {
+      setIsVerifying(true);
+      try {
+        activeVendor = await fetchPortalData(true);
+      } finally {
+        setIsVerifying(false);
+      }
+    }
+
+    let rawContacts = activeVendor?.district_contacts;
+    if (typeof rawContacts === "string") {
+      try { rawContacts = JSON.parse(rawContacts); } catch { rawContacts = []; }
+    }
+    const contacts = Array.isArray(rawContacts) ? rawContacts : [];
     
     // 1. Check if phone matches any registered district contact (for both company-scoped and direct vendors)
     const matchedContact = contacts.find(c => {
@@ -127,17 +138,18 @@ const VendorPortal = () => {
 
     if (matchedContact && matchedContact.district) {
       const authInfo = {
-        isDirect: !isCompanyScoped,
+        isDirect: !(activeVendor?.is_company_scoped || activeVendor?.company_name),
         phone: last10,
         district: matchedContact.district,
         area: matchedContact.area || "",
         name: matchedContact.name || ""
       };
       try {
-        if (vendorData?.id) {
-          sessionStorage.setItem(`drinqkart_vendor_auth_${vendorData.id}`, JSON.stringify(authInfo));
+        if (activeVendor?.id) {
+          sessionStorage.setItem(`drinqkart_vendor_auth_${activeVendor.id}`, JSON.stringify(authInfo));
         }
-      } catch (err) {}
+        return vendorRow;
+    } catch (err) {}
       setAuthorizedContact(authInfo);
       setAuthorizedDistrict(matchedContact.district);
       setAuthorizedArea(matchedContact.area || null);
@@ -161,7 +173,7 @@ const VendorPortal = () => {
 
       if (contacts.length === 0 && (!primaryPhone || primaryPhone === last10)) {
         const authInfo = {
-          isDirect: !isCompanyScoped,
+          isDirect: !(activeVendor?.is_company_scoped || activeVendor?.company_name),
           phone: last10,
           district: null,
           area: "",
@@ -171,7 +183,8 @@ const VendorPortal = () => {
           if (vendorData?.id) {
             sessionStorage.setItem(`drinqkart_vendor_auth_${vendorData.id}`, JSON.stringify(authInfo));
           }
-        } catch (err) {}
+          return vendorRow;
+    } catch (err) {}
         setAuthorizedContact(authInfo);
         setAuthorizedDistrict(null);
         setAuthorizedArea(null);
@@ -523,6 +536,7 @@ const VendorPortal = () => {
       setRemarks(prev => ({ ...newRemarks, ...prev }));
       setItemStatuses(prev => ({ ...newItemStatuses, ...prev }));
 
+      return vendorRow;
     } catch (err) {
       console.error("Error loading vendor portal data:", err);
       setError(err?.message || "Unable to load portal records. Please check the portal link.");
@@ -653,6 +667,7 @@ const VendorPortal = () => {
         setItemStatuses(prev => ({ ...prev, [po.id]: initialStatuses }));
       }
 
+      return vendorRow;
     } catch (err) {
       console.error("Error fetching PO items:", err);
     } finally {
@@ -871,6 +886,7 @@ const VendorPortal = () => {
       setPreviewPoId(poId);
       setSubmittedAt(new Date().toISOString());
 
+      return vendorRow;
     } catch (err) {
       console.error("Error submitting vendor portal confirmation:", err);
       setFormErrors(prev => ({ ...prev, [poId]: "Failed to submit. Please try again." }));
@@ -1017,6 +1033,12 @@ const VendorPortal = () => {
             <button
               type="submit"
               disabled={isVerifying}
+              onPointerDown={(e) => {
+                if (!isVerifying) {
+                  e.preventDefault();
+                  handleVerify(e);
+                }
+              }}
               className="w-full py-3.5 px-4 bg-indigo-600 hover:bg-indigo-700 active:bg-indigo-800 disabled:opacity-75 text-white font-bold text-sm rounded-xl shadow-lg shadow-indigo-600/30 transition-all flex items-center justify-center gap-2 cursor-pointer mt-2"
             >
               {isVerifying ? (
@@ -1811,7 +1833,8 @@ const SubmissionPreview = ({ po, items, vendorName, companyName, submittedAt, on
           text: shareText,
           url: window.location.href,
         });
-      } catch (err) {
+        return vendorRow;
+    } catch (err) {
         console.warn("Share failed:", err);
       }
     } else {
@@ -1870,6 +1893,7 @@ const SubmissionPreview = ({ po, items, vendorName, companyName, submittedAt, on
       } else {
         window.print();
       }
+      return vendorRow;
     } catch (err) {
       console.warn("PDF capture failed or timed out, triggering system print fallback:", err);
       window.print();
