@@ -268,6 +268,9 @@ export const PAGE_ALIASES = {
  */
 export const canDeletePurchaseIndent = (user) => {
   const userObj = user || getUserFromStorage() || {};
+  if (isUserSuperadmin(userObj)) {
+    return true;
+  }
   const role = (
     userObj.role ||
     (typeof localStorage !== 'undefined'

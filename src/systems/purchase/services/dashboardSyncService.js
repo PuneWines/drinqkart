@@ -83,7 +83,7 @@ export const dashboardSyncService = {
    */
   async syncIndentDeleted(indentId) {
     if (!indentId) return;
-    const { error } = await client
+    const { error } = await supabase
       .from("purchase_dashboard")
       .delete()
       .eq("indent_id", String(indentId))
