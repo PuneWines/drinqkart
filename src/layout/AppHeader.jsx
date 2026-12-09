@@ -244,10 +244,9 @@ const AppHeader = ({ isMobileMenuOpen, onToggleMobileMenu }) => {
             )}
           </button>
 
-          <button 
-            type="button"
-            onClick={handleOpenWhatsAppLiveChats}
-            title="Open 💬 WhatsApp Live Chats"
+          <Link
+            to="/systems/profile"
+            title="View Profile & Settings"
             className="w-7 h-7 rounded-full bg-[#2C1D11] text-[#C9A84C] flex items-center justify-center font-bold text-[10px] uppercase border border-[#C9A84C]/40 hover:scale-105 active:scale-95 transition-all cursor-pointer overflow-hidden shadow-xs shrink-0"
           >
             {profileImage && !imgError ? (
@@ -260,7 +259,7 @@ const AppHeader = ({ isMobileMenuOpen, onToggleMobileMenu }) => {
             ) : (
               userName.slice(0, 2)
             )}
-          </button>
+          </Link>
 
           <button
             id="mobile-header-logout-btn"

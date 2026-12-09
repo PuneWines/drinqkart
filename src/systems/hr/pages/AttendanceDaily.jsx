@@ -5,7 +5,7 @@ import * as XLSX from 'xlsx';
 import { supabase } from '../lib/supabase';
 import useShopStore from '../../purchase/store/useShopStore';
 import { useAuth } from '../../../context/AuthContext';
-import { getPagePermission } from '../../../utils/permissionUtils';
+import { getPagePermission, getUserAssignedShops, isUserSuperadmin } from '../../../utils/permissionUtils';
 import { isLeavePayable } from '../utils/leavePayable';
 const ALL_DEVICES_OPTION = { name: 'ALL DEVICES', serial: 'ALL', apiName: 'ALL' };
 
@@ -2796,10 +2796,15 @@ const AttendanceDaily = () => {
         const rawAssigned = (emp.store_name || emp.joining_place || '').trim().toUpperCase();
         const mappedShopName = resolveLocationToShop(rawAssigned) || rawAssigned;
 
-        const matchesStore = selectedStore === 'ALL' ||
-          selectedStore === mappedShopName ||
-          selectedStore === rawAssigned ||
-          selectedStore === punchedLoc;
+        const assignedShopsList = isUserSuperadmin(authUser) ? [] : getUserAssignedShops(authUser).map(s => String(s).trim().toUpperCase());
+        const matchesStore = selectedStore === 'ALL'
+          ? (assignedShopsList.length === 0 ||
+             assignedShopsList.includes(mappedShopName) ||
+             assignedShopsList.includes(rawAssigned) ||
+             assignedShopsList.includes(punchedLoc))
+          : (selectedStore === mappedShopName ||
+             selectedStore === rawAssigned ||
+             selectedStore === punchedLoc);
         if (!matchesStore) return false;
 
         const isMatched = isEmployeeInTable(emp.id);
@@ -2857,9 +2862,13 @@ const AttendanceDaily = () => {
 
           const rawAssigned = (emp.shop_name || emp.joining_place || '').trim().toUpperCase();
           const mappedShopName = resolveLocationToShop(rawAssigned) || rawAssigned;
-          const matchesStore = selectedStore === 'ALL' ||
-            selectedStore === mappedShopName ||
-            selectedStore === rawAssigned;
+          const assignedShopsList = isUserSuperadmin(authUser) ? [] : getUserAssignedShops(authUser).map(s => String(s).trim().toUpperCase());
+          const matchesStore = selectedStore === 'ALL'
+            ? (assignedShopsList.length === 0 ||
+               assignedShopsList.includes(mappedShopName) ||
+               assignedShopsList.includes(rawAssigned))
+            : (selectedStore === mappedShopName ||
+               selectedStore === rawAssigned);
 
           return matchesStore;
         })
@@ -3207,14 +3216,35 @@ const AttendanceDaily = () => {
             <label className="block text-[10px] font-medium text-gray-500 mb-0.5">Filter by Location</label>
             <div className="relative">
               <select
-                value={selectedStore}
+                value={(() => {
+                  const assigned = isUserSuperadmin(authUser) ? [] : getUserAssignedShops(authUser);
+                  const visibleShops = assigned.length > 0
+                    ? shops.filter(s => assigned.some(a => a.toLowerCase() === String(s).toLowerCase()))
+                    : shops;
+                  if (visibleShops.length === 1 && selectedStore === 'ALL') {
+                    return visibleShops[0];
+                  }
+                  return selectedStore;
+                })()}
                 onChange={(e) => setSelectedStore(e.target.value)}
                 className="w-full appearance-none pl-2 pr-6 py-1 border border-gray-200 focus:outline-none focus:ring-1 focus:ring-indigo-500 text-xs bg-white font-medium text-gray-700"
               >
-                <option value="ALL">All Locations</option>
-                {shops.map(shop => (
-                  <option key={shop} value={shop}>{shop}</option>
-                ))}
+                {(() => {
+                  const assigned = isUserSuperadmin(authUser) ? [] : getUserAssignedShops(authUser);
+                  const visibleShops = assigned.length > 0
+                    ? shops.filter(s => assigned.some(a => a.toLowerCase() === String(s).toLowerCase()))
+                    : shops;
+                  return (
+                    <>
+                      {(assigned.length === 0 || visibleShops.length > 1) && (
+                        <option value="ALL">All Locations</option>
+                      )}
+                      {visibleShops.map(shop => (
+                        <option key={shop} value={shop}>{shop}</option>
+                      ))}
+                    </>
+                  );
+                })()}
               </select>
               <Filter size={12} className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
             </div>
