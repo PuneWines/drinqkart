@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useMemo   } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import { useNavigate } from "react-router-dom";
 import {
     ClipboardList, Calendar, X, Mic, Square, Trash2, Plus, Save, Loader2, CheckCircle2, Clock, FileCheck, Play, Pause, ExternalLink, Database
@@ -64,7 +64,7 @@ const getYouTubeId = (url) => {
     const regExp = /^.*(youtu.be\/|v\/|u\/\w\/|embed\/|watch\?v=|&v=)([^#&?]*).*/;
     const match = url.match(regExp);
     return (match && match[2].length === 11) ? match[2] : null;
-};7
+}; 7
 
 
 // Single Task Card
@@ -187,8 +187,8 @@ function TaskCard({ task, index, total, shops, doerName, givenBy, levels, dispat
                                     task_level: ""
                                 });
                             }}
-                            disabled={!isModifyAllowed}
-                            className={`w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white transition-all text-sm ${!isModifyAllowed ? 'opacity-70 cursor-not-allowed' : ''}`}
+                            disabled={!isModifyAllowed || (localStorage.getItem("role")?.toUpperCase() === "HOD")}
+                            className={`w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white transition-all text-sm ${(!isModifyAllowed || localStorage.getItem("role")?.toUpperCase() === "HOD") ? 'opacity-70 cursor-not-allowed' : ''}`}
                         >
                             <option value="">Select Assign From</option>
                             {givenBy.map((g, i) => <option key={i} value={g}>{g}</option>)}
@@ -1054,7 +1054,7 @@ export default function ChecklistTask() {
 
                 const audioUrl = audioUrlMap[formTaskId];
                 const instructionData = instructionUrlMap[formTaskId] || {};
-                
+
                 // Generate a unique series ID for this manual assignment series
                 const seriesId = `SER-${Date.now()}-${Math.random().toString(36).substring(7)}`;
 
@@ -1287,11 +1287,10 @@ export default function ChecklistTask() {
                             type="button"
                             onClick={handlePreview}
                             disabled={isSubmitting || !isModifyAllowed}
-                            className={`flex-grow py-3 font-bold rounded-xl shadow-md transform transition-all flex items-center justify-center gap-2 ${
-                                !isModifyAllowed
+                            className={`flex-grow py-3 font-bold rounded-xl shadow-md transform transition-all flex items-center justify-center gap-2 ${!isModifyAllowed
                                     ? 'bg-gray-300 text-gray-500 cursor-not-allowed opacity-75 shadow-none'
                                     : 'bg-purple-600 hover:bg-purple-700 text-white active:scale-95 disabled:opacity-70 disabled:cursor-not-allowed'
-                            }`}
+                                }`}
                         >
                             {isSubmitting ? (
                                 <><Loader2 size={18} className="animate-spin" /> Generating...</>
