@@ -146,10 +146,9 @@ const VendorPortal = () => {
       };
       try {
         if (activeVendor?.id) {
-          sessionStorage.setItem(`drinqkart_vendor_auth_${activeVendor.id}`, JSON.stringify(authInfo));
+          localStorage.setItem(`drinqkart_vendor_auth_${activeVendor.id}`, JSON.stringify(authInfo));
         }
-        return vendorRow;
-    } catch (err) {}
+      } catch (err) {}
       setAuthorizedContact(authInfo);
       setAuthorizedDistrict(matchedContact.district);
       setAuthorizedArea(matchedContact.area || null);
@@ -157,7 +156,7 @@ const VendorPortal = () => {
       // Immediately fetch latest POs so pending items appear without requiring a refresh
       setIsVerifying(true);
       try {
-        await fetchPortalData(true, authInfo);
+        await fetchPortalData(false, authInfo);
       } finally {
         setIsVerifying(false);
       }
@@ -181,17 +180,16 @@ const VendorPortal = () => {
         };
         try {
           if (vendorData?.id) {
-            sessionStorage.setItem(`drinqkart_vendor_auth_${vendorData.id}`, JSON.stringify(authInfo));
+            localStorage.setItem(`drinqkart_vendor_auth_${vendorData.id}`, JSON.stringify(authInfo));
           }
-          return vendorRow;
-    } catch (err) {}
+        } catch (err) {}
         setAuthorizedContact(authInfo);
         setAuthorizedDistrict(null);
         setAuthorizedArea(null);
 
         setIsVerifying(true);
         try {
-          await fetchPortalData(true, authInfo);
+          await fetchPortalData(false, authInfo);
         } finally {
           setIsVerifying(false);
         }
@@ -206,7 +204,7 @@ const VendorPortal = () => {
 
   const handleLogout = () => {
     if (vendorData?.id) {
-      sessionStorage.removeItem(`drinqkart_vendor_auth_${vendorData.id}`);
+      localStorage.removeItem(`drinqkart_vendor_auth_${vendorData.id}`);
     }
     setAuthorizedContact(null);
     setAuthorizedDistrict(null);
@@ -406,7 +404,7 @@ const VendorPortal = () => {
       // Check session storage for existing authorization
       let effectiveAuth = authOverride || null;
       try {
-        const savedAuth = sessionStorage.getItem(`drinqkart_vendor_auth_${vendorRow.id}`);
+        const savedAuth = localStorage.getItem(`drinqkart_vendor_auth_${vendorRow.id}`);
         if (savedAuth) {
           const parsed = JSON.parse(savedAuth);
           if (parsed) {
@@ -443,7 +441,7 @@ const VendorPortal = () => {
                 setAuthorizedDistrict(matched.district);
                 setAuthorizedArea(matched.area || parsed.area || null);
               } else {
-                sessionStorage.removeItem(`drinqkart_vendor_auth_${vendorRow.id}`);
+                localStorage.removeItem(`drinqkart_vendor_auth_${vendorRow.id}`);
               }
             } else {
               effectiveAuth = parsed;

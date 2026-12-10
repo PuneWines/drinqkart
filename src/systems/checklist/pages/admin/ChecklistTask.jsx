@@ -187,8 +187,8 @@ function TaskCard({ task, index, total, shops, doerName, givenBy, levels, dispat
                                     task_level: ""
                                 });
                             }}
-                            disabled={!isModifyAllowed || (localStorage.getItem("role")?.toUpperCase() === "HOD")}
-                            className={`w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white transition-all text-sm ${(!isModifyAllowed || localStorage.getItem("role")?.toUpperCase() === "HOD") ? 'opacity-70 cursor-not-allowed' : ''}`}
+                            disabled={!isModifyAllowed}
+                            className={`w-full px-3 py-2.5 bg-gray-50 border border-gray-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-purple-500 focus:bg-white transition-all text-sm ${!isModifyAllowed ? 'opacity-70 cursor-not-allowed' : ''}`}
                         >
                             <option value="">Select Assign From</option>
                             {givenBy.map((g, i) => <option key={i} value={g}>{g}</option>)}

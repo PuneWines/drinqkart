@@ -8,7 +8,7 @@ const tokenKey = (portalType) => `purchase_token_${portalType}`;
 
 export function getStoredPurchaseToken(portalType) {
   try {
-    return sessionStorage.getItem(tokenKey(portalType)) || null;
+    return localStorage.getItem(tokenKey(portalType)) || null;
   } catch {
     return null;
   }
@@ -16,7 +16,7 @@ export function getStoredPurchaseToken(portalType) {
 
 export function clearPurchaseToken(portalType) {
   try {
-    sessionStorage.removeItem(tokenKey(portalType));
+    localStorage.removeItem(tokenKey(portalType));
   } catch {
     // ignore storage errors
   }
@@ -43,7 +43,7 @@ export async function loginPurchasePortal({ phone, portalType }) {
   }
 
   try {
-    sessionStorage.setItem(tokenKey(portalType), data.purchase_token);
+    localStorage.setItem(tokenKey(portalType), data.purchase_token);
   } catch {
     // ignore storage errors
   }
