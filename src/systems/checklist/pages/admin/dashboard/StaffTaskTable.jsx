@@ -291,7 +291,7 @@ export default function StaffTasksTable({
                     };
                     const label = getTabLabel();
                     return ["Seq", "Staff Performance Detail", "Shop", "Total", "Done", "On-Time", `${label} Score`, `${label} On-Time Score`].map((header, i) => (
-                      <th key={header} scope="col" className={`px-4 py-3 text-left text-xs font-bold text-slate-700 uppercase tracking-wider font-sans ${i === 1 ? 'min-w-[220px]' : ''}`}>
+                      <th key={header} scope="col" className={`px-4 py-3 text-left text-xs font-bold text-slate-700 uppercase tracking-wider font-sans ${i === 1 ? 'min-w-[180px] md:min-w-[220px]' : ''} ${header === 'Shop' ? 'hidden md:table-cell' : ''}`}>
                         {header}
                       </th>
                     ));
@@ -343,21 +343,26 @@ export default function StaffTasksTable({
                           )}
                           <div>
                             <div className="text-[13px] sm:text-sm font-bold text-slate-900 tracking-tight">{staff.name}</div>
-                            <span className={`inline-block mt-0.5 text-[10px] font-bold px-2 py-0.5 rounded border uppercase tracking-wider ${
-                              role === 'superadmin' || role === 'masteradmin' || role === 'admin'
-                                ? 'bg-purple-50 text-purple-700 border-purple-200/70'
-                                : role === 'hod'
-                                ? 'bg-sky-50 text-sky-700 border-sky-200/70'
-                                : role === 'manager'
-                                ? 'bg-amber-50 text-amber-700 border-amber-200/70'
-                                : 'bg-slate-100 text-slate-600 border-slate-200'
-                            }`}>
-                              {role}
-                            </span>
+                            <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                              <span className={`inline-block text-[10px] font-bold px-2 py-0.5 rounded border uppercase tracking-wider ${
+                                role === 'superadmin' || role === 'masteradmin' || role === 'admin'
+                                  ? 'bg-purple-50 text-purple-700 border-purple-200/70'
+                                  : role === 'hod'
+                                  ? 'bg-sky-50 text-sky-700 border-sky-200/70'
+                                  : role === 'manager'
+                                  ? 'bg-amber-50 text-amber-700 border-amber-200/70'
+                                  : 'bg-slate-100 text-slate-600 border-slate-200'
+                              }`}>
+                                {role}
+                              </span>
+                              <span className="md:hidden inline-block text-[10px] font-semibold px-2 py-0.5 rounded border bg-slate-100 text-slate-700 border-slate-200">
+                                {staff.shop || '-'}
+                              </span>
+                            </div>
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="hidden md:table-cell px-4 py-3 whitespace-nowrap">
                         <span className="px-2.5 py-1 bg-slate-100 text-slate-700 text-xs font-semibold rounded-md border border-slate-200 font-sans">
                           {staff.shop || '-'}
                         </span>
@@ -371,7 +376,7 @@ export default function StaffTasksTable({
                       <td className="px-4 py-3 whitespace-nowrap text-sm font-mono font-bold text-indigo-600">
                         {staff.total_done_on_time}
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="hidden md:table-cell px-4 py-3 whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start min-w-[95px]">
                           <div className="flex items-center gap-1.5">
                             <span className={`px-2.5 py-0.5 rounded-md text-xs font-mono font-bold border shadow-2xs ${scoreColor}`}>
@@ -389,7 +394,7 @@ export default function StaffTasksTable({
                           </div>
                         </div>
                       </td>
-                      <td className="px-4 py-3 whitespace-nowrap">
+                      <td className="hidden md:table-cell px-4 py-3 whitespace-nowrap">
                         <div className="flex flex-col gap-1 items-start min-w-[95px]">
                           <div className="flex items-center gap-1.5">
                             <span className={`px-2.5 py-0.5 rounded-md text-xs font-mono font-bold border shadow-2xs ${ontimeColor}`}>

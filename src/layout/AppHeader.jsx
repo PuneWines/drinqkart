@@ -210,7 +210,7 @@ const AppHeader = ({ isMobileMenuOpen, onToggleMobileMenu }) => {
           {isAdmin && (
             <button
               onClick={() => setIsVideoModalOpen(true)}
-              className="p-1.5 bg-[#2C1D11] text-amber-400 rounded-full transition-transform active:scale-95 cursor-pointer shadow-xs border border-[#C9A84C]/40"
+              className="hidden lg:inline-flex p-1.5 bg-[#2C1D11] text-amber-400 rounded-full transition-transform active:scale-95 cursor-pointer shadow-xs border border-[#C9A84C]/40"
               title="Add Page Tutorial Video (Admin Only)"
             >
               <Video size={15} />
@@ -219,14 +219,14 @@ const AppHeader = ({ isMobileMenuOpen, onToggleMobileMenu }) => {
 
           <button
             onClick={() => setIsTutorialModalOpen(true)}
-            className="p-1.5 bg-slate-900 text-amber-400 rounded-full transition-transform active:scale-95 cursor-pointer shadow-xs border border-amber-400/40"
+            className="hidden lg:inline-flex p-1.5 bg-slate-900 text-amber-400 rounded-full transition-transform active:scale-95 cursor-pointer shadow-xs border border-amber-400/40"
             title="Watch Page Tutorial Videos"
           >
             <PlayCircle size={16} />
           </button>
 
           {activeSystem && (
-            <div className="px-2.5 py-1 bg-[#2C1D11] text-[#C9A84C] rounded-full text-[11px] font-bold shadow-xs">
+            <div className="hidden lg:block px-2.5 py-1 bg-[#2C1D11] text-[#C9A84C] rounded-full text-[11px] font-bold shadow-xs">
               <span className="truncate max-w-25 block">{activeSystem.label}</span>
             </div>
           )}

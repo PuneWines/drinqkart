@@ -11,6 +11,8 @@ import CartDrawer from './components/CartDrawer';
 import Footer from './components/Footer';
 import AppSidebar from './layout/AppSidebar';
 import AppHeader from './layout/AppHeader';
+import MobileBottomNav from './layout/MobileBottomNav';
+import MobileHome from './pages/MobileHome';
 import Home from './pages/Home';
 import Shop from './pages/Shop';
 import ProductDetail from './pages/ProductDetail';
@@ -99,12 +101,13 @@ const ConsoleRoute = ({ children, systemId }) => {
           externalCollapsed={isSidebarCollapsed}
           onExternalCollapse={setIsSidebarCollapsed}
         />
-        <main className={`flex-1 bg-gray-100 min-w-0 min-h-0 ${targetSysId === 'whatsapp' ? 'overflow-hidden flex flex-col p-0' : 'overflow-y-auto overflow-x-hidden'}`}>
+        <main className={`flex-1 bg-gray-100 min-w-0 min-h-0 touch-pan-y ${targetSysId === 'whatsapp' ? 'overflow-hidden flex flex-col p-0' : 'overflow-y-auto overflow-x-hidden'}`}>
           <div className={`min-w-0 max-w-full ${targetSysId === 'whatsapp' ? 'h-full flex flex-col p-0 overflow-hidden' : 'p-1.5 sm:p-3 md:p-4'}`}>
             {childrenWithProps}
           </div>
         </main>
       </div>
+      <MobileBottomNav />
     </div>
   );
 };
@@ -161,11 +164,11 @@ const AppLayout = () => {
                     isUserSuperadmin(user)
                       ? '/dashboard/admin'
                       : (() => {
-                          const vis = getVisibleSystems(user);
-                          return vis.some((s) => s.id === 'checklist')
-                            ? '/dashboard/admin'
-                            : (vis[0]?.subtabs?.find((st) => st.to && st.type !== 'header')?.to || '/systems/profile');
-                        })()
+                        const vis = getVisibleSystems(user);
+                        return vis.some((s) => s.id === 'checklist')
+                          ? '/dashboard/admin'
+                          : (vis[0]?.subtabs?.find((st) => st.to && st.type !== 'header')?.to || '/systems/profile');
+                      })()
                   }
                   replace
                 />
@@ -316,6 +319,14 @@ const AppLayout = () => {
             element={
               <ConsoleRoute systemId="business-overview">
                 <BusinessOverviewApp />
+              </ConsoleRoute>
+            }
+          />
+          <Route
+            path="/systems/home"
+            element={
+              <ConsoleRoute>
+                <MobileHome />
               </ConsoleRoute>
             }
           />
