@@ -46,16 +46,44 @@ export async function syncPettyCashAdvances(
 
     if (!otherExpenses || otherExpenses.length === 0) return;
 
-    // 2. Filter for "Advance Amount" / "Advance" entries with positive amounts
+    // 2. Filter for Advance, Medical, and Breakage entries with positive amounts
+    const deductionTypes = new Set([
+      "advanceamount",
+      "advance",
+      "medicalamount",
+      "medical",
+      "breakageamount",
+      "breakage",
+    ]);
     const advanceEntries = otherExpenses
       .map((entry, idx) => ({ entry, idx }))
       .filter(({ entry }) => {
         const cleanName = cleanStr(entry.expenseName);
         const amt = parseFloat(String(entry.amount)) || 0;
-        return (cleanName === "advanceamount" || cleanName === "advance") && amt > 0 && entry.employeeName;
+        return deductionTypes.has(cleanName) && amt > 0 && (entry.employeeName || entry.employeeCode);
       });
 
-    if (advanceEntries.length === 0) return;
+    // Also filter for Incentive entries
+    const incentiveEntries = otherExpenses
+      .map((entry, idx) => ({ entry, idx }))
+      .filter(({ entry }) => {
+        const cleanName = cleanStr(entry.expenseName);
+        const amt = parseFloat(String(entry.amount)) || 0;
+        return cleanName === "incentive" && amt > 0 && (entry.employeeName || entry.employeeCode);
+      });
+
+    if (advanceEntries.length === 0 && incentiveEntries.length === 0) {
+      // Still clean up any old incentive rows if all incentives were removed on edit
+      await Promise.all(
+        idsToClean.map((id) =>
+          supabase
+            .from("hr_incentives")
+            .delete()
+            .ilike("voucher_ref", `%${id}%`)
+        )
+      );
+      return;
+    }
 
     // 3. Fetch active employees from hr_management_employees to resolve employee_id
     const { data: hrEmployees } = await supabase
@@ -113,6 +141,13 @@ export async function syncPettyCashAdvances(
       const empId = rawCode || resolveEmpId(entry.employeeName);
       const voucherRef = `${basePattyId}-${String(idx + 1).padStart(2, "0")}`;
 
+      const cleanExp = cleanStr(entry.expenseName);
+      const recordType = cleanExp.includes("breakage")
+        ? "Breakage"
+        : cleanExp.includes("medical")
+          ? "Medical"
+          : "Monthly Advance";
+
       return {
         employee_id: empId,
         amount: amt,
@@ -120,7 +155,7 @@ export async function syncPettyCashAdvances(
         monthly_deduction: amt, // full recovery default for monthly advance
         approved_monthly_deduction: amt,
         remaining_amount: amt,
-        type: "Monthly Advance", // STRICTLY 'Monthly Advance'
+        type: recordType,
         status: "Approved",      // DIRECTLY Approved
         reason: entry.description || "",
         admin_remarks: `Petty Cash Voucher: ${voucherRef}`,
@@ -138,12 +173,60 @@ export async function syncPettyCashAdvances(
 
       if (insertErr) {
         console.error("[pettyCashAdvanceBridge] Error syncing Monthly Advance:", insertErr);
-      } else {
-        // console.log(`[pettyCashAdvanceBridge] Successfully synced ${recordsToInsert.length} Monthly Advance(s) directly as Approved.`);
+        throw insertErr;
+      }
+    }
+
+    // 5. Idempotent sync for Incentive entries into hr_management_incentives
+    await Promise.all(
+      idsToClean.map((id) =>
+        supabase
+          .from("hr_incentives")
+          .delete()
+          .ilike("voucher_ref", `%${id}%`)
+      )
+    );
+
+    if (incentiveEntries.length > 0) {
+      const incentiveRecords = incentiveEntries.map(({ entry, idx }) => {
+        const amt = parseFloat(String(entry.amount)) || 0;
+        const rawCode = (entry.employeeCode || "").trim();
+        const empId = rawCode || resolveEmpId(entry.employeeName);
+        const voucherRef = `${basePattyId}-${String(idx + 1).padStart(2, "0")}`;
+
+        return {
+          employee_id: empId,
+          shop_name: shopName || "",
+          amount: amt,
+          description: entry.description || "",
+          month: startingMonth,
+          voucher_ref: voucherRef,
+          status: "Approved",
+          created_at: date
+            ? (date.includes("T") ? date : `${date}T12:00:00.000Z`)
+            : new Date().toISOString(),
+        };
+      });
+
+      const { error: incErr } = await supabase
+        .from("hr_incentives")
+        .insert(incentiveRecords);
+
+      if (incErr) {
+        // Rollback newly inserted advance requests for this voucher if incentive insert fails
+        if (recordsToInsert.length > 0) {
+          await supabase
+            .from("hr_management_advance_requests")
+            .delete()
+            .ilike("admin_remarks", `%${basePattyId}%`);
+        }
+        console.error("[pettyCashAdvanceBridge] Error syncing Incentives:", incErr);
+        throw incErr;
       }
     }
   } catch (err) {
     console.error("[pettyCashAdvanceBridge] Error in syncPettyCashAdvances:", err);
+    throw err;
   }
 }
 
@@ -154,15 +237,22 @@ export async function syncPettyCashAdvances(
 export async function deletePettyCashAdvances(basePattyId: string) {
   if (!basePattyId) return;
   try {
-    const { error } = await supabase
-      .from("hr_management_advance_requests")
-      .delete()
-      .ilike("admin_remarks", `%${basePattyId}%`);
+    const [{ error }, { error: incErr }] = await Promise.all([
+      supabase
+        .from("hr_management_advance_requests")
+        .delete()
+        .ilike("admin_remarks", `%${basePattyId}%`),
+      supabase
+        .from("hr_incentives")
+        .delete()
+        .ilike("voucher_ref", `%${basePattyId}%`),
+    ]);
 
     if (error) {
       console.error("[pettyCashAdvanceBridge] Error deleting linked Monthly Advance for", basePattyId, error);
-    } else {
-      // console.log(`[pettyCashAdvanceBridge] Successfully removed linked Monthly Advance for ${basePattyId}`);
+    }
+    if (incErr) {
+      console.error("[pettyCashAdvanceBridge] Error deleting linked Incentive for", basePattyId, incErr);
     }
   } catch (err) {
     console.error("[pettyCashAdvanceBridge] Error in deletePettyCashAdvances:", err);

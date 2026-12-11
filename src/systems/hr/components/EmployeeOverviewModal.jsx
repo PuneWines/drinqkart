@@ -982,7 +982,14 @@ export default function EmployeeOverviewModal({
   const totalWorkHrsInt = Math.floor(totalWorkHrsDec);
   const totalWorkMinsInt = Math.round((totalWorkHrsDec - totalWorkHrsInt) * 60);
   const totalWorkFormatted = `${totalWorkHrsInt}h ${totalWorkMinsInt}m`;
-  const totalPayableDays = totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave;
+  const totalLateAfterGrace = (dayRows || []).reduce((sum, r) => sum + Math.max(0, (r.lateMinutes || 0) - 10), 0);
+  const lateDeductionDays = Math.floor(totalLateAfterGrace / 240) * 0.5;
+  const weekendDeductionDays = (dayRows || []).filter((r) => {
+    const st = String(r.status || '').trim().toUpperCase();
+    const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
+    return (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
+  }).length * 4;
+  const totalPayableDays = Math.max(0, totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave - lateDeductionDays - weekendDeductionDays);
 
   return (
     <div
@@ -1091,6 +1098,14 @@ export default function EmployeeOverviewModal({
                   }`}
                 >
                   📈 Timeline
+                </button>
+                <button
+                  onClick={() => setActiveTab('deduction')}
+                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    activeTab === 'deduction' ? 'bg-white text-indigo-950 shadow-md font-bold' : 'text-indigo-200 hover:text-white'
+                  }`}
+                >
+                  📉 Deduction
                 </button>
                 <button
                   onClick={() => setActiveTab('payslip')}
@@ -1318,6 +1333,55 @@ export default function EmployeeOverviewModal({
                         </tr>
                       );
                     })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          ) : activeTab === 'deduction' ? (
+            <div className="p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-black text-slate-800">Monthly Deductions Breakdown</h3>
+                <p className="text-xs text-slate-500">Late-minute penalties and weekend uninformed absences</p>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Category / Type</th>
+                      <th className="py-2.5 px-3">Deduction / Value</th>
+                      <th className="py-2.5 px-3">Reason / Details</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {(dayRows || [])
+                      .filter((r) => {
+                        const st = String(r.status || '').trim().toUpperCase();
+                        const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
+                        return (r.lateMinutes || 0) > 10 || ((st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy));
+                      })
+                      .map((r, idx) => {
+                        const st = String(r.status || '').trim().toUpperCase();
+                        const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
+                        const isWeekendAbs = (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
+                        const lateAfterGrace = Math.max(0, (r.lateMinutes || 0) - 10);
+                        return (
+                          <tr key={`att-${idx}`} className="hover:bg-slate-50">
+                            <td className="py-2.5 px-3 font-mono text-slate-700">{r.dateStr || r.displayDate || r.date || r.dateLabel || '-'}</td>
+                            <td className="py-2.5 px-3 font-semibold text-slate-800">
+                              {isWeekendAbs ? 'Weekend Uninformed Absence' : 'Late Arrival (>10m grace)'}
+                            </td>
+                            <td className="py-2.5 px-3 font-bold text-rose-600">
+                              {isWeekendAbs ? '4 Days' : `${lateAfterGrace} min`}
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-600">
+                              {isWeekendAbs
+                                ? `Absent on ${dy} without approved leave or Weekly Off`
+                                : `In: ${r.inTime || '-'} (Scheduled: ${r.scheduled || '-'})`}
+                            </td>
+                          </tr>
+                        );
+                      })}
                   </tbody>
                 </table>
               </div>

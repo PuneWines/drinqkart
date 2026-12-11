@@ -4,56 +4,56 @@ import supabase from '../systems/checklist/SupabaseClient';
 import { systems } from '../layout/systemsConfig';
 import AddTutorialVideoModal from '../components/AddTutorialVideoModal';
 import { showConfirm } from '../context/DialogContext';
-import { 
-  User, Mail, Phone, Shield, Store, Calendar, Clock, 
-  CheckCircle2, XCircle, AlertCircle, ClipboardList, 
+import {
+  User, Mail, Phone, Shield, Store, Calendar, Clock,
+  CheckCircle2, XCircle, AlertCircle, ClipboardList,
   Users, Coins, ShoppingCart, ShieldCheck, MessageSquare,
   FileText, Activity, ArrowRight, Check, Pencil, Camera, Upload, X, Loader2,
   Video, Play, ChevronRight, Info, Sparkles, Plus, PlayCircle, Trash2
 } from 'lucide-react';
 
 const SYSTEM_DETAILS = {
-  'checklist': { 
-    name: 'Checklist Delegation', 
-    desc: 'Manage checklists, delegations, and operational tasks.', 
+  'checklist': {
+    name: 'Checklist Delegation',
+    desc: 'Manage checklists, delegations, and operational tasks.',
     icon: ClipboardList,
-    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60' 
+    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60'
   },
-  'hr': { 
-    name: 'HR System', 
-    desc: 'Employee registry, leaves, payroll, and attendance.', 
+  'hr': {
+    name: 'HR System',
+    desc: 'Employee registry, leaves, payroll, and attendance.',
     icon: Users,
-    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60' 
+    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60'
   },
-  'inventory': { 
-    name: 'Snacks Inventory', 
-    desc: 'Daily logs, form entry, and ledger sheets.', 
+  'inventory': {
+    name: 'Snacks Inventory',
+    desc: 'Daily logs, form entry, and ledger sheets.',
     icon: Store,
-    color: 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100/60' 
+    color: 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100/60'
   },
-  'petty-cash': { 
-    name: 'Petty Cash', 
-    desc: 'Manage expense tally and counter balances.', 
+  'petty-cash': {
+    name: 'Petty Cash',
+    desc: 'Manage expense tally and counter balances.',
     icon: Coins,
-    color: 'text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100/60' 
+    color: 'text-amber-800 bg-amber-50 border-amber-200 hover:bg-amber-100/60'
   },
-  'purchase': { 
-    name: 'Purchase System', 
-    desc: 'Indent procurement, approvals, POs, and receiving.', 
+  'purchase': {
+    name: 'Purchase System',
+    desc: 'Indent procurement, approvals, POs, and receiving.',
     icon: ShoppingCart,
-    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60' 
+    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60'
   },
-  'master-setting': { 
-    name: 'Master Settings', 
-    desc: 'System configuration, shop and counter registries.', 
+  'master-setting': {
+    name: 'Master Settings',
+    desc: 'System configuration, shop and counter registries.',
     icon: ShieldCheck,
-    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60' 
+    color: 'text-slate-800 bg-slate-100/80 border-slate-200 hover:bg-slate-200/60'
   },
-  'whatsapp': { 
-    name: 'WhatsApp Broadcast', 
-    desc: 'Compose and dispatch bulk campaigns.', 
+  'whatsapp': {
+    name: 'WhatsApp Broadcast',
+    desc: 'Compose and dispatch bulk campaigns.',
     icon: MessageSquare,
-    color: 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100/60' 
+    color: 'text-emerald-800 bg-emerald-50 border-emerald-200 hover:bg-emerald-100/60'
   }
 };
 
@@ -95,7 +95,7 @@ const formatList = (raw) => {
       try {
         const parsed = JSON.parse(raw);
         return formatList(parsed);
-      } catch (e) {}
+      } catch (e) { }
     }
     return raw.split(',').map(s => s.trim()).filter(Boolean);
   }
@@ -110,8 +110,10 @@ export default function ProfilePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Toggle mode inside Profile Page div: 'overview' | 'training'
+  // Toggle mode inside Profile Page div: 'overview' | 'training' | 'deduction'
   const [profileMode, setProfileMode] = useState('overview');
+  const [deductionsList, setDeductionsList] = useState([]);
+  const [deductionsLoading, setDeductionsLoading] = useState(false);
 
   // Selected main system page for Training/Tutorial Videos
   const [selectedSystem, setSelectedSystem] = useState(systems[0]);
@@ -271,14 +273,14 @@ export default function ProfilePage() {
       setImageError(false);
       localStorage.setItem('profile_image', publicUrl);
       window.dispatchEvent(new Event('profile_image_updated'));
-      
+
       const userRaw = localStorage.getItem('user');
       if (userRaw) {
         try {
           const parsed = JSON.parse(userRaw);
           parsed.profile_image = publicUrl;
           localStorage.setItem('user', JSON.stringify(parsed));
-        } catch(e) {}
+        } catch (e) { }
       }
 
       const dkUserRaw = localStorage.getItem('drinqkart_user');
@@ -287,7 +289,7 @@ export default function ProfilePage() {
           const parsed = JSON.parse(dkUserRaw);
           parsed.profile_image = publicUrl;
           localStorage.setItem('drinqkart_user', JSON.stringify(parsed));
-        } catch(e) {}
+        } catch (e) { }
       }
 
       setImageUploadSuccess(true);
@@ -306,44 +308,44 @@ export default function ProfilePage() {
       let localUser = null;
       const userRaw = localStorage.getItem('user');
       if (userRaw) {
-        try { localUser = JSON.parse(userRaw); } catch (e) {}
+        try { localUser = JSON.parse(userRaw); } catch (e) { }
       }
       if (!localUser) {
         const drinqUserRaw = localStorage.getItem('drinqkart_user');
         if (drinqUserRaw) {
-          try { localUser = JSON.parse(drinqUserRaw); } catch (e) {}
+          try { localUser = JSON.parse(drinqUserRaw); } catch (e) { }
         }
       }
       if (!localUser) {
         const cuRaw = localStorage.getItem('currentUser');
         if (cuRaw) {
-          try { localUser = JSON.parse(cuRaw); } catch (e) {}
+          try { localUser = JSON.parse(cuRaw); } catch (e) { }
         }
       }
 
       const userName = localUser?.username || localUser?.name || localUser?.user_name ||
-                       localStorage.getItem('user_name') || localStorage.getItem('user-name') || 
-                       localStorage.getItem('currentUserName') || 'Guest';
+        localStorage.getItem('user_name') || localStorage.getItem('user-name') ||
+        localStorage.getItem('currentUserName') || 'Guest';
 
       const email = localUser?.email_id || localUser?.email || localStorage.getItem('email_id') || 'N/A';
       const number = localUser?.number || localUser?.phone || localStorage.getItem('number') || 'N/A';
       const role = localUser?.role || localStorage.getItem('role') || localStorage.getItem('currentUserRole') || 'User';
       const employeeId = localUser?.employee_id || localUser?.id?.toString() || localStorage.getItem('user-id') || 'N/A';
       const profileImage = localUser?.profile_image || localStorage.getItem('profile_image') || '';
-      
+
       const shopAccess = localUser?.shops || localUser?.shop_name || localUser?.user_access || localStorage.getItem('shop_name') || localStorage.getItem('user_access') || 'N/A';
       const counterAccess = localUser?.counter_access || localUser?.counterAccess || parseAccessList(localStorage.getItem('counter_access'));
-      
+
       const accessStrings = localUser?.master_user_system_page_access || parseAccessList(localStorage.getItem('master_user_system_page_access'));
 
-      const userProfile = { 
-        userName, 
-        email, 
-        number, 
-        role, 
-        shopAccess, 
+      const userProfile = {
+        userName,
+        email,
+        number,
+        role,
+        shopAccess,
         counterAccess,
-        profileImage, 
+        profileImage,
         employeeId,
         accessStrings
       };
@@ -363,7 +365,7 @@ export default function ProfilePage() {
       const userRaw = localStorage.getItem('user');
       let localRole = 'User';
       if (userRaw) {
-        try { localRole = JSON.parse(userRaw)?.role || localRole; } catch (e) {}
+        try { localRole = JSON.parse(userRaw)?.role || localRole; } catch (e) { }
       }
       const currentRole = (profile?.role || localRole || localStorage.getItem('role') || localStorage.getItem('currentUserRole') || 'User').toLowerCase().trim();
       const isAdmin = currentRole === 'admin' || currentRole === 'masteradmin' || currentRole === 'superadmin' || currentRole === 'hod';
@@ -438,7 +440,7 @@ export default function ProfilePage() {
               obj.phone = finalMobile;
               obj.mobile_no = finalMobile;
               localStorage.setItem(key, JSON.stringify(obj));
-            } catch (e) {}
+            } catch (e) { }
           }
         });
       }
@@ -753,7 +755,7 @@ export default function ProfilePage() {
               list.push(item);
             }
           });
-        } catch (e) {}
+        } catch (e) { }
       }
 
       setVideosList(list);
@@ -794,7 +796,7 @@ export default function ProfilePage() {
             const filtered = parsed.filter(v => v.video_url !== videoItem.video_url);
             localStorage.setItem(localKey, JSON.stringify(filtered));
           }
-        } catch (e) {}
+        } catch (e) { }
       }
 
       const targetKey = selectedSystem.base;
@@ -855,7 +857,7 @@ export default function ProfilePage() {
 
   let rawAccess = profile.accessStrings || localStorage.getItem('master_user_system_page_access') || [];
   if (typeof rawAccess === 'string') {
-    try { rawAccess = JSON.parse(rawAccess); } catch(e) { rawAccess = []; }
+    try { rawAccess = JSON.parse(rawAccess); } catch (e) { rawAccess = []; }
   }
   if (!Array.isArray(rawAccess) && rawAccess && typeof rawAccess === 'object') {
     rawAccess = Object.keys(rawAccess);
@@ -866,7 +868,7 @@ export default function ProfilePage() {
 
   return (
     <div className="max-w-7xl mx-auto px-4 py-6 flex flex-col gap-6 bg-[#f8fafc] min-h-screen font-sans animate-in fade-in duration-300">
-      
+
       {/* --- TOGGLE SWITCH BAR INSIDE PROFILE PAGE CONTAINER DIV --- */}
       <div className="bg-white rounded-2xl p-4 sm:p-5 shadow-2xs border border-slate-200/90 flex flex-col sm:flex-row items-center justify-between gap-4">
         <div className="flex items-center gap-3">
@@ -887,39 +889,112 @@ export default function ProfilePage() {
         <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 shadow-inner w-full sm:w-auto">
           <button
             onClick={() => handleModeToggle('overview')}
-            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${
-              profileMode === 'overview'
+            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${profileMode === 'overview'
                 ? 'bg-slate-900 text-amber-400 shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-            }`}
+              }`}
           >
             <User className="w-3.5 h-3.5" />
             <span>My Profile Overview</span>
           </button>
-          
+
           <button
             onClick={() => handleModeToggle('training')}
-            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${
-              profileMode === 'training'
+            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${profileMode === 'training'
                 ? 'bg-rose-600 text-white shadow-xs'
                 : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-            }`}
+              }`}
           >
             <Video className="w-3.5 h-3.5" />
             <span>Training & Tutorial Videos</span>
+          </button>
+
+          <button
+            onClick={() => {
+              handleModeToggle('deduction');
+              if (deductionsList.length === 0 && !deductionsLoading) {
+                setDeductionsLoading(true);
+                const empCode = user?.employee_id || user?.emp_id || '';
+                Promise.all([
+                  supabase.from('hr_management_advance_requests').select('*').eq('employee_id', empCode).order('created_at', { ascending: false }).then(r => r.data || []).catch(() => []),
+                  supabase.from('hr_penalty').select('*').eq('employee_id', empCode).order('date', { ascending: false }).then(r => r.data || []).catch(() => [])
+                ]).then(([advs, pens]) => {
+                  const combined = [
+                    ...advs.map(a => ({
+                      date: a.created_at ? a.created_at.slice(0, 10) : '-',
+                      type: a.type || 'Advance',
+                      value: `₹${Number(a.approved_amount || a.amount || 0).toLocaleString()}`,
+                      reason: a.reason || '—'
+                    })),
+                    ...pens.map(p => ({
+                      date: p.date || '-',
+                      type: 'Late-Minute Penalty',
+                      value: `${p.late_minutes || 0} min late`,
+                      reason: `Roster: ${p.roster_time || '-'} | Punch: ${p.punch_time || '-'}`
+                    }))
+                  ];
+                  setDeductionsList(combined);
+                }).finally(() => setDeductionsLoading(false));
+              }
+            }}
+            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${profileMode === 'deduction'
+                ? 'bg-amber-600 text-white shadow-xs'
+                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
+              }`}
+          >
+            <FileText className="w-3.5 h-3.5" />
+            <span>Deduction</span>
           </button>
         </div>
       </div>
 
       {/* --- CONTENT CONDITIONAL RENDER BASED ON TOGGLE --- */}
+      {profileMode === 'deduction' ? (
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-xs p-5 space-y-4">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-sm font-black text-slate-800">Monthly Deductions Breakdown</h2>
+              <p className="text-xs text-slate-500">Complete list of advances, breakages, medical, and late-minute penalties</p>
+            </div>
+          </div>
+          {deductionsLoading ? (
+            <div className="py-8 text-center text-xs text-slate-500">Loading deductions...</div>
+          ) : deductionsList.length === 0 ? (
+            <div className="py-8 text-center text-xs text-slate-400">No deductions found.</div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full text-xs text-left border-collapse">
+                <thead>
+                  <tr className="border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                    <th className="py-2 px-3">Date</th>
+                    <th className="py-2 px-3">Category / Type</th>
+                    <th className="py-2 px-3">Value / Amount</th>
+                    <th className="py-2 px-3">Reason / Remarks</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {deductionsList.map((item, idx) => (
+                    <tr key={idx} className="hover:bg-slate-50">
+                      <td className="py-2 px-3 font-mono text-slate-700">{item.date}</td>
+                      <td className="py-2 px-3 font-semibold text-slate-800">{item.type}</td>
+                      <td className="py-2 px-3 font-bold text-rose-600">{item.value}</td>
+                      <td className="py-2 px-3 text-slate-600">{item.reason}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      ) : null}
 
       {profileMode === 'training' ? (
         /* --- TRAINING / TUTORIAL VIDEOS MODE (MAIN SYSTEM PAGES ONLY - NO SUB-PAGES) --- */
         <div className="grid grid-cols-1 gap-6 items-start animate-in fade-in duration-200">
-          
+
           {/* Right Viewport: Main System Video Player & YouTube (YT) Cards Grid */}
           <div className="bg-slate-950 rounded-3xl p-6 border border-slate-800 text-white flex flex-col gap-6 relative min-h-[500px] shadow-xl">
-            
+
             {/* Header: Selected Page Title + Add Video Button (Admin Only) */}
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-slate-800 pb-4">
               <div className="flex items-center gap-3">
@@ -958,7 +1033,7 @@ export default function ProfilePage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                 {videosList.map((v, idx) => (
                   <div key={v.id || idx} className="bg-slate-900 rounded-xl overflow-hidden border border-slate-800 shadow-md flex flex-col justify-between hover:border-slate-700 transition-all group">
-                    
+
                     {/* YT Video Thumbnail / Embedded Box */}
                     <div className="w-full bg-black aspect-video relative overflow-hidden">
                       {v.video_type === 'file' ? (
@@ -1024,7 +1099,7 @@ export default function ProfilePage() {
                 <div className="max-w-md flex flex-col gap-1">
                   <h4 className="text-base font-black text-white">No Training Videos Uploaded Yet</h4>
                   <p className="text-xs text-slate-400 font-medium">
-                    There are currently no training videos available for <strong className="text-amber-400 font-bold">{selectedSystem.label}</strong>. 
+                    There are currently no training videos available for <strong className="text-amber-400 font-bold">{selectedSystem.label}</strong>.
                     {isAdmin ? ' Click the "Add Video" button above to upload one.' : ' Admins can add training videos for this page.'}
                   </p>
                 </div>
@@ -1037,15 +1112,15 @@ export default function ProfilePage() {
       ) : (
         /* --- MY PROFILE OVERVIEW MODE --- */
         <div className="flex flex-col gap-6 animate-in fade-in duration-200">
-          
+
           {/* 1. Hero Profile Header */}
           <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200/90 flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
             <div className="flex flex-col md:flex-row items-center md:items-center gap-6 text-center md:text-left w-full">
               <div className="relative shrink-0 group">
                 {profile.profileImage && !imageError ? (
-                  <img 
-                    src={profile.profileImage} 
-                    alt={profile.userName} 
+                  <img
+                    src={profile.profileImage}
+                    alt={profile.userName}
                     onError={() => setImageError(true)}
                     className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-slate-200 shadow-md ring-2 ring-slate-100"
                   />
@@ -1075,7 +1150,7 @@ export default function ProfilePage() {
                   <span className="bg-slate-900 text-amber-400 border border-slate-800 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-md shadow-2xs">
                     Role : <span className="capitalize">{profile.role || 'User'}</span>
                   </span>
-                  
+
                   <span className="bg-slate-100 text-slate-900 border border-slate-200 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-md flex items-center gap-1.5 shadow-2xs">
                     <Shield className="w-3.5 h-3.5 text-amber-600 shrink-0" />
                     Employee ID : <span className="font-mono font-black">{profile.employeeId || 'N/A'}</span>
@@ -1248,11 +1323,10 @@ export default function ProfilePage() {
                   <button
                     key={type}
                     onClick={() => setTaskSystemFilter(type)}
-                    className={`px-3 py-1.5 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${
-                      taskSystemFilter === type
+                    className={`px-3 py-1.5 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${taskSystemFilter === type
                         ? 'bg-slate-900 text-amber-400 shadow-2xs'
                         : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-                    }`}
+                      }`}
                   >
                     {type}
                   </button>
@@ -1344,7 +1418,7 @@ export default function ProfilePage() {
                         const isLate = st.includes('late');
                         const isHoliday = st.includes('holiday');
                         const isAbsent = st.includes('absent') && !isHoliday;
-                        
+
                         let badgeClass = 'bg-slate-100 text-slate-700 border-slate-200';
                         if (isHoliday) badgeClass = 'bg-purple-100 text-purple-800 border-purple-200';
                         else if (isLate) badgeClass = 'bg-amber-100 text-amber-800 border-amber-200';

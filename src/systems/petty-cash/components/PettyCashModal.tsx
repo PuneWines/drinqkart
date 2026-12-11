@@ -250,10 +250,11 @@ export default function PettyCashModal({
         .ilike('status', 'active')
         .order('name_as_per_aadhar', { ascending: true });
 
-      // 2. Fetch users to merge staff mapped directly in users table
+      // 2. Fetch active users to merge staff mapped directly in users table
       const { data: usersData } = await supabase
         .from('users')
-        .select('user_name, employee_id, shop_name, status');
+        .select('user_name, employee_id, shop_name, status')
+        .ilike('status', 'active');
 
       const staffMap = new Map<string, { employee_id: string; name_as_per_aadhar: string; joining_company_name?: string; status?: string }>();
 
@@ -729,7 +730,7 @@ export default function PettyCashModal({
             total_amount: totalAmount,
             status: formData.status || 'pending',
             expense_name: entry.expenseName || null,
-            employee_name: (entry.expenseName !== 'Shop Name' && entry.expenseName !== 'Custom Expense Name' && entry.expenseName !== 'Incentive') ? (entry.employeeCode || entry.employeeName || null) : null,
+            employee_name: (entry.expenseName !== 'Shop Name' && entry.expenseName !== 'Custom Expense Name') ? (entry.employeeCode || entry.employeeName || null) : null,
             from_shop: null,
             to_shop: entry.expenseName === 'Shop Name' ? (entry.toShop || null) : null,
             description: entry.description || null,
@@ -750,9 +751,9 @@ export default function PettyCashModal({
         return { error };
       };
 
-      let finalId = initialData?.id || formData.id;
+      let finalId = initialData?.id || (initialData as any)?.patty_id?.replace(/-\d+$/, '') || formData.id;
 
-      if (!initialData?.id) {
+      if (!finalId) {
         // Fetch all patty_ids with pagination so we are never limited by the PostgREST 1000 row cap
         let maxNumber = 0;
         let from = 0;
@@ -839,7 +840,7 @@ export default function PettyCashModal({
         const { error: delError } = await supabase
           .from('petty_cash_expense')
           .delete()
-          .like('patty_id', `${initialData.id}%`);
+          .like('patty_id', `${finalId}%`);
         if (delError) throw delError;
 
         const recordsToSubmit = buildRecords(finalId);
@@ -1189,7 +1190,7 @@ export default function PettyCashModal({
                         </div>
                       </>
                     ) : (
-                      (entry.expenseName !== "Custom Expense Name" && entry.expenseName !== "Incentive") && (
+                      (entry.expenseName !== "Custom Expense Name") && (
                         <>
                           {/* Employee Selection */}
                           <div>
@@ -1208,15 +1209,18 @@ export default function PettyCashModal({
                                 };
                                 setFormData({ ...formData, otherExpenses: updated });
                               }}
-                              className="w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-md bg-white font-medium text-gray-800"
+                              className={`w-full px-2.5 py-1.5 text-xs border border-gray-300 rounded-md font-medium text-gray-800 ${
+                                !formData.shopName ? "bg-gray-100 text-gray-400 cursor-not-allowed" : "bg-white"
+                              }`}
+                              disabled={!formData.shopName}
                               required
                             >
                               <option value="">
-                                {isLoadingStaff
-                                  ? "Loading employees..."
-                                  : formData.shopName
-                                    ? `Select Employee (${formData.shopName})`
-                                    : "Select Employee"}
+                                {!formData.shopName
+                                  ? "Select Shop Name first..."
+                                  : isLoadingStaff
+                                    ? "Loading employees..."
+                                    : `Select Employee (${formData.shopName})`}
                               </option>
                               {getFilteredEmployees().map(emp => (
                                 <option key={emp.employee_id} value={emp.employee_id}>

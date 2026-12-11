@@ -32,7 +32,7 @@ const AdminAdvance = () => {
   const [searchTerm, setSearchTerm] = useState('');
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
-  const [mainTab, setMainTab] = useState('monthly'); // 'monthly' | 'fixed'
+  const [mainTab, setMainTab] = useState('monthly'); // 'monthly' | 'fixed' | 'incentive'
   const [subTab, setSubTab] = useState('pending');   // 'pending' | 'history'
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 15;
@@ -42,6 +42,7 @@ const AdminAdvance = () => {
 
   const [rawFixedPending, setFixedPending] = useState([]);
   const [rawFixedReceived, setFixedReceived] = useState([]);
+  const [rawIncentives, setIncentives] = useState([]);
 
   // Shop-based access control + shop filter
   const { allowedSet, isShopAllowed, resolveShopName, shopNames, isScoped } = useHrShopScope();
@@ -51,6 +52,7 @@ const AdminAdvance = () => {
   const monthlyHistory = useMemo(() => scopeList(rawMonthlyHistory), [rawMonthlyHistory, allowedSet]);
   const fixedPending = useMemo(() => scopeList(rawFixedPending), [rawFixedPending, allowedSet]);
   const fixedReceived = useMemo(() => scopeList(rawFixedReceived), [rawFixedReceived, allowedSet]);
+  const incentives = useMemo(() => scopeList(rawIncentives), [rawIncentives, allowedSet]);
 
   const [loading, setLoading] = useState(false);
   const [tableLoading, setTableLoading] = useState(false);
@@ -141,6 +143,38 @@ const AdminAdvance = () => {
         if (!payError && payments) paymentsList = payments;
       } catch (e) {
         console.warn("hr_management_advance_payments not available yet");
+      }
+
+      // 3b. Fetch incentives from hr_incentives
+      try {
+        const { data: incData, error: incError } = await supabase
+          .from('hr_incentives')
+          .select('*')
+          .order('created_at', { ascending: false });
+        if (!incError && incData) {
+          setIncentives(incData.map((inc) => {
+            const empKey = inc.employee_id ? inc.employee_id.toLowerCase().trim() : '';
+            return {
+              id: inc.id,
+              timestamp: inc.created_at,
+              empId: inc.employee_id,
+              empName: employeeMap[empKey] || inc.employee_id || 'Unknown',
+              shopName: inc.shop_name || employeeShopMap[empKey] || '',
+              amount: inc.amount,
+              monthlyDeduction: 0,
+              reason: inc.description || '',
+              status: inc.status || 'Approved',
+              type: 'Incentive',
+              apprAmount: inc.amount,
+              apprMonthlyDeduction: 0,
+              remainingAmount: 0,
+              startingMonth: inc.month || '',
+              adminRemarks: inc.voucher_ref ? `Petty Cash Voucher: ${inc.voucher_ref}` : '',
+            };
+          }));
+        }
+      } catch (e) {
+        console.warn("hr_incentives not available yet");
       }
 
       // Group payments by advance_id
@@ -454,6 +488,8 @@ const AdminAdvance = () => {
     if (mainTab === 'monthly') {
       if (subTab === 'history') list = monthlyHistory;
       else list = monthlyPending;
+    } else if (mainTab === 'incentive') {
+      list = incentives;
     } else {
       if (subTab === 'history') list = fixedReceived;
       else list = fixedPending;
@@ -677,17 +713,15 @@ const AdminAdvance = () => {
                 setMainTab('monthly');
                 setSubTab('pending');
               }}
-              className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${
-                mainTab === 'monthly'
+              className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${mainTab === 'monthly'
                   ? 'bg-white text-indigo-700 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               <Banknote size={12} className={mainTab === 'monthly' ? 'text-indigo-600' : 'text-slate-400'} />
               <span>Monthly Advance</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${
-                mainTab === 'monthly' ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-200 text-slate-600'
-              }`}>
+              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${mainTab === 'monthly' ? 'bg-indigo-50 text-indigo-600' : 'bg-slate-200 text-slate-600'
+                }`}>
                 {monthlyPending.length + monthlyHistory.length}
               </span>
             </button>
@@ -698,18 +732,33 @@ const AdminAdvance = () => {
                 setMainTab('fixed');
                 setSubTab('pending');
               }}
-              className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${
-                mainTab === 'fixed'
+              className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${mainTab === 'fixed'
                   ? 'bg-white text-teal-700 shadow-2xs'
                   : 'text-slate-600 hover:text-slate-900'
-              }`}
+                }`}
             >
               <Wallet size={12} className={mainTab === 'fixed' ? 'text-teal-600' : 'text-slate-400'} />
               <span>Fixed Advance</span>
-              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${
-                mainTab === 'fixed' ? 'bg-teal-50 text-teal-700' : 'bg-slate-200 text-slate-600'
-              }`}>
+              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${mainTab === 'fixed' ? 'bg-teal-50 text-teal-700' : 'bg-slate-200 text-slate-600'
+                }`}>
                 {fixedPending.length + fixedReceived.length}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => {
+                setMainTab('incentive');
+              }}
+              className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${mainTab === 'incentive'
+                  ? 'bg-white text-emerald-700 shadow-2xs'
+                  : 'text-slate-600 hover:text-slate-900'
+                }`}
+            >
+              <TrendingUp size={12} className={mainTab === 'incentive' ? 'text-emerald-600' : 'text-slate-400'} />
+              <span>Incentive</span>
+              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${mainTab === 'incentive' ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-200 text-slate-600'
+                }`}>
+                {incentives.length}
               </span>
             </button>
           </div>
@@ -742,34 +791,30 @@ const AdminAdvance = () => {
             <div className="inline-flex p-0.5 bg-slate-100 rounded-lg border border-slate-200">
               <button
                 onClick={() => setSubTab('pending')}
-                className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${
-                  subTab === 'pending'
+                className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${subTab === 'pending'
                     ? 'bg-white text-orange-600 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <Clock size={11} />
                 <span>Pending</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${
-                  subTab === 'pending' ? 'bg-orange-50 text-orange-700' : 'bg-slate-200 text-slate-600'
-                }`}>
+                <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${subTab === 'pending' ? 'bg-orange-50 text-orange-700' : 'bg-slate-200 text-slate-600'
+                  }`}>
                   {mainTab === 'monthly' ? monthlyPending.length : fixedPending.length}
                 </span>
               </button>
 
               <button
                 onClick={() => setSubTab('history')}
-                className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${
-                  subTab === 'history'
+                className={`h-7 px-3 text-[11px] font-bold !rounded-md transition-all cursor-pointer flex items-center gap-1.5 font-sans ${subTab === 'history'
                     ? 'bg-white text-slate-800 shadow-2xs'
                     : 'text-slate-600 hover:text-slate-900'
-                }`}
+                  }`}
               >
                 <Check size={11} />
                 <span>History</span>
-                <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${
-                  subTab === 'history' ? 'bg-slate-100 text-slate-700' : 'bg-slate-200 text-slate-600'
-                }`}>
+                <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-mono font-bold ${subTab === 'history' ? 'bg-slate-100 text-slate-700' : 'bg-slate-200 text-slate-600'
+                  }`}>
                   {mainTab === 'monthly' ? monthlyHistory.length : fixedReceived.length}
                 </span>
               </button>
@@ -934,11 +979,10 @@ const AdminAdvance = () => {
                       {/* Category */}
                       <td className="px-3.5 py-2 whitespace-nowrap">
                         <div className="flex items-center gap-1.5 flex-wrap">
-                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${
-                            mainTab === 'fixed'
+                          <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded text-[11px] font-semibold border ${mainTab === 'fixed'
                               ? 'bg-teal-50 text-teal-700 border-teal-200'
                               : 'bg-indigo-50 text-indigo-700 border-indigo-200'
-                          }`}>
+                            }`}>
                             {getTypeIcon(record.type)}
                             <span>{record.type}</span>
                           </span>
@@ -991,13 +1035,12 @@ const AdminAdvance = () => {
                         <div className="flex items-center justify-center gap-1.5">
                           <button
                             onClick={() => openReviewModal(record)}
-                            className={`h-7 px-2.5 text-[11px] font-semibold !rounded-lg transition-colors cursor-pointer flex items-center gap-1 font-sans ${
-                              record.status?.toLowerCase() === 'pending'
+                            className={`h-7 px-2.5 text-[11px] font-semibold !rounded-lg transition-colors cursor-pointer flex items-center gap-1 font-sans ${record.status?.toLowerCase() === 'pending'
                                 ? 'bg-indigo-50 text-indigo-700 hover:bg-indigo-100 border border-indigo-200/70'
                                 : (mainTab === 'fixed' && subTab === 'pending')
                                   ? 'bg-teal-50 text-teal-700 hover:bg-teal-100 border border-teal-200/70'
                                   : 'bg-slate-100 text-slate-700 hover:bg-slate-200 border border-slate-200/70'
-                            }`}
+                              }`}
                           >
                             {record.status?.toLowerCase() === 'pending' ? 'Review' : (mainTab === 'fixed' && subTab === 'pending') ? 'Receive' : 'Details'}
                           </button>
@@ -1056,11 +1099,10 @@ const AdminAdvance = () => {
                         {showEllipsis && <span className="text-slate-400 px-0.5 font-mono text-[10px]">...</span>}
                         <button
                           onClick={() => setCurrentPage(page)}
-                          className={`min-w-[28px] h-7 px-1.5 font-mono text-[11px] font-bold !rounded-md border transition-all cursor-pointer flex items-center justify-center ${
-                            activePage === page
+                          className={`min-w-[28px] h-7 px-1.5 font-mono text-[11px] font-bold !rounded-md border transition-all cursor-pointer flex items-center justify-center ${activePage === page
                               ? 'bg-indigo-600 border-indigo-600 text-white shadow-2xs'
                               : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50'
-                          }`}
+                            }`}
                         >
                           {page}
                         </button>
@@ -1176,11 +1218,10 @@ const AdminAdvance = () => {
                       type="number"
                       min="1"
                       max={selectedRequest.remainingAmount !== undefined && selectedRequest.remainingAmount !== null ? selectedRequest.remainingAmount : (selectedRequest.apprAmount || selectedRequest.amount || 0)}
-                      className={`w-full px-3 py-2 border text-xs rounded-lg focus:outline-none focus:ring-1 font-mono font-semibold ${
-                        receiveAmount && Number(receiveAmount) > Number(selectedRequest.remainingAmount !== undefined && selectedRequest.remainingAmount !== null ? selectedRequest.remainingAmount : (selectedRequest.apprAmount || selectedRequest.amount || 0))
+                      className={`w-full px-3 py-2 border text-xs rounded-lg focus:outline-none focus:ring-1 font-mono font-semibold ${receiveAmount && Number(receiveAmount) > Number(selectedRequest.remainingAmount !== undefined && selectedRequest.remainingAmount !== null ? selectedRequest.remainingAmount : (selectedRequest.apprAmount || selectedRequest.amount || 0))
                           ? 'border-red-300 focus:ring-red-500 bg-red-50 text-red-700'
                           : 'border-teal-300 focus:ring-teal-500 bg-white text-teal-900'
-                      }`}
+                        }`}
                       value={receiveAmount}
                       onChange={(e) => setReceiveAmount(e.target.value)}
                       disabled={submitting}
@@ -1529,9 +1570,8 @@ const AdminAdvance = () => {
                 <button
                   type="submit"
                   disabled={isSubmittingNew}
-                  className={`px-4 py-1.5 text-white text-xs font-semibold !rounded-lg flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all disabled:opacity-50 font-sans ${
-                    addModalType === 'Approved' ? 'bg-teal-600 hover:bg-teal-700' : 'bg-indigo-600 hover:bg-indigo-700'
-                  }`}
+                  className={`px-4 py-1.5 text-white text-xs font-semibold !rounded-lg flex items-center gap-1.5 cursor-pointer shadow-2xs transition-all disabled:opacity-50 font-sans ${addModalType === 'Approved' ? 'bg-teal-600 hover:bg-teal-700' : 'bg-indigo-600 hover:bg-indigo-700'
+                    }`}
                 >
                   {isSubmittingNew ? <Loader2 size={12} className="animate-spin" /> : <Check size={12} />}
                   {addModalType === 'Approved' ? 'Record Fixed Advance' : 'Submit Request'}

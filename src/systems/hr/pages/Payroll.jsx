@@ -481,11 +481,11 @@ const Payroll = () => {
                 ? (String(emp1015MasterUser.status || '').trim().toLowerCase() === 'inactive' || emp1015MasterUser.is_active === false)
                 : false;
             // console.log({
-                // employeeId: '1015',
-                // masterUserFound: !!emp1015MasterUser,
-                // masterStatus: emp1015MasterUser?.status,
-                // isInactive: emp1015IsInactive,
-                // excludedFromPayroll: emp1015IsInactive
+            // employeeId: '1015',
+            // masterUserFound: !!emp1015MasterUser,
+            // masterStatus: emp1015MasterUser?.status,
+            // isInactive: emp1015IsInactive,
+            // excludedFromPayroll: emp1015IsInactive
             // });
 
             // Exact inactive check: Employee ID matching is primary and authoritative.
@@ -550,8 +550,87 @@ const Payroll = () => {
             };
 
             const attendanceMap = {};
+            const autoPenaltyMap = {};
+            // Compute automatic weekend (Fri/Sat/Sun) uninformed absence + late-minute penalty per employee
+            try {
+                const logsByEmpDate = new Map();
+                (dbLogs || []).forEach(l => {
+                    const eId = (l.employee_id || '').toString().trim().toLowerCase();
+                    const eName = (l.employee_name || '').toString().trim().toLowerCase();
+                    const d = (l.attendance_date || l.log_date || l.date || '').toString().slice(0, 10);
+                    if (d) {
+                        const t = l.punch_time || l.in_time || l.first_in || l.check_in || l.time || '';
+                        const st = String(l.status || '').trim().toUpperCase();
+                        const isPresentOrOff = st === 'PRESENT' || st === 'P' || st === 'L' || st === 'LATE' || st === 'HD' || st === 'HALF DAY' || st === 'WO' || st.includes('WEEK') || st.includes('OFF');
+                        if ((t || isPresentOrOff) && st !== 'A' && st !== 'ABSENT') {
+                            [eId, eName].filter(Boolean).forEach(key => {
+                                if (!logsByEmpDate.has(key)) logsByEmpDate.set(key, new Map());
+                                const cur = logsByEmpDate.get(key).get(d);
+                                if (!cur || (t && t < cur)) logsByEmpDate.get(key).set(d, t || '10:00');
+                            });
+                        }
+                    }
+                });
+                const rosterByEmpDate = new Map();
+                (dbRosters || []).forEach(r => {
+                    const k = (r.employee_id || '').toString().trim().toLowerCase();
+                    const d = (r.date || r.roster_date || '').toString().slice(0, 10);
+                    if (k && d) {
+                        if (!rosterByEmpDate.has(k)) rosterByEmpDate.set(k, r);
+                        rosterByEmpDate.set(`${k}|${d}`, r);
+                    }
+                });
+                const leavesByEmp = new Map();
+                ((leavesRes && leavesRes.data) || []).forEach(lv => {
+                    const k = (lv.employee_id || '').toString().trim().toLowerCase();
+                    if (k) {
+                        if (!leavesByEmp.has(k)) leavesByEmp.set(k, []);
+                        leavesByEmp.get(k).push(lv);
+                    }
+                });
+                const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
+                const todayStr = new Date().toISOString().slice(0, 10);
+                const parseMins = (t) => {
+                    const m = String(t || '').match(/(\d{1,2}):(\d{2})/);
+                    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+                };
+                (dbEmployees || []).forEach(emp => {
+                    const k = (emp.employee_id || '').toString().trim().toLowerCase();
+                    const n = (emp.name_as_per_aadhar || '').toString().trim().toLowerCase();
+                    const empLogs = (k && logsByEmpDate.get(k)?.size ? logsByEmpDate.get(k) : null)
+                        || (n && logsByEmpDate.get(n)?.size ? logsByEmpDate.get(n) : null)
+                        || new Map();
+                    let totalLateMins = 0;
+                    let weekendPenalty = 0;
+                    const empLeaves = leavesByEmp.get(k) || leavesByEmp.get(n) || [];
+                    for (let day = 1; day <= daysInMonth; day++) {
+                        const dt = new Date(selectedYear, selectedMonth - 1, day);
+                        const dStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+                        if (dStr > todayStr) break;
+                        const roster = rosterByEmpDate.get(`${k}|${dStr}`);
+                        const rosterStatus = String(roster?.status || roster?.shift || '').toLowerCase();
+                        const isOff = rosterStatus.includes('week') || rosterStatus.includes('off');
+                        const punch = empLogs.get(dStr);
+                        if (punch) {
+                            const pMins = parseMins(punch);
+                            const rMins = parseMins(roster?.start_time || roster?.in_time || '10:00');
+                            if (pMins !== null && rMins !== null && pMins > rMins + 10) {
+                                totalLateMins += pMins - (rMins + 10);
+                            }
+                        } else if ([5, 6, 0].includes(dt.getDay()) && !isOff) {
+                            const hasLeave = empLeaves.some(lv => dStr >= String(lv.from_date).slice(0, 10) && dStr <= String(lv.to_date).slice(0, 10));
+                            if (!hasLeave) weekendPenalty += 4;
+                        }
+                    }
+                    const totalAuto = Math.floor(totalLateMins / 240) * 0.5 + weekendPenalty;
+                    if (k) autoPenaltyMap[k] = totalAuto;
+                    if (n) autoPenaltyMap[n] = totalAuto;
+                });
+            } catch (e) {
+                console.warn('Auto penalty calculation skipped:', e);
+            }
             const unmatchedMap = {};
-            
+
             // Build matching sets for employee_id and employee_name exclusively for ACTIVE employees
             const verifiedIds = new Set();
             const empIdToKeyMap = {};
@@ -866,6 +945,8 @@ const Payroll = () => {
                             advanceDeduction: 0,
                             fixedAdvanceAmount: 0,
                             fixedAdvanceDeduction: 0,
+                            breakageDeduction: 0,
+                            medicalDeduction: 0,
                             advancesList: []
                         };
                     }
@@ -875,7 +956,13 @@ const Payroll = () => {
                     if (type === 'advance' || type === 'monthly advance') {
                         advanceMap[empId].advanceDeduction += deduction;
                         advanceMap[empId].advancesList.push({ adv, deduction });
-                    } else if (type === 'fix advance' || type === 'fixed advance' || type === 'medical amount' || type === 'fixed advanced' || type === 'fixed amount') {
+                    } else if (type === 'breakage' || type === 'breakage amount') {
+                        advanceMap[empId].breakageDeduction += deduction;
+                        advanceMap[empId].advancesList.push({ adv, deduction });
+                    } else if (type === 'medical' || type === 'medical amount') {
+                        advanceMap[empId].medicalDeduction += deduction;
+                        advanceMap[empId].advancesList.push({ adv, deduction });
+                    } else if (type === 'fix advance' || type === 'fixed advance' || type === 'fixed advanced' || type === 'fixed amount') {
                         const apprAmount = Number(adv.approved_amount) || Number(adv.amount) || 0;
                         advanceMap[empId].fixedAdvanceAmount += apprAmount;
                         advanceMap[empId].fixedAdvanceDeduction += deduction;
@@ -950,7 +1037,9 @@ const Payroll = () => {
                 'Total days',
                 'Attendance',
                 'Extra Days',
-                'Basic salary (Prorated)',
+                'Deduction',
+                'Penalty',
+                'Basic salary',
                 'Monthly Advance',
                 'Fixed Advance',
                 'Brakeges',
@@ -986,8 +1075,8 @@ const Payroll = () => {
                     ? Number(savedPayroll.extra_days)
                     : ((att.hasFriday && att.hasSaturday && att.hasSunday) ? 2 : 0);
 
-                const breakageDeduction = savedPayroll ? (Number(savedPayroll.breakage_deduction) || 0) : 0;
-                const medicalDeduction = savedPayroll ? (Number(savedPayroll.medical_deduction) || 0) : 0;
+                const breakageDeduction = (savedPayroll && Number(savedPayroll.breakage_deduction) > 0) ? Number(savedPayroll.breakage_deduction) : ((advanceMap[empIdLower] || {}).breakageDeduction || 0);
+                const medicalDeduction = (savedPayroll && Number(savedPayroll.medical_deduction) > 0) ? Number(savedPayroll.medical_deduction) : ((advanceMap[empIdLower] || {}).medicalDeduction || 0);
                 const rtoDeduction = savedPayroll ? (Number(savedPayroll.rto_deduction) || 0) : 0;
                 const seasonalBonus = savedPayroll ? (Number(savedPayroll.seasonal_bonus) || 0) : 0;
                 const referralBonus = savedPayroll ? (Number(savedPayroll.referral_bonus) || 0) : 0;
@@ -1010,8 +1099,15 @@ const Payroll = () => {
 
                 const fixedAdvBalance = adv.fixedAdvanceAmount || (savedPayroll ? Number(savedPayroll.fixed_advance) || Number(savedPayroll.fixed_advance_amount) || 0 : 0);
 
+                const penaltyDays = (savedPayroll && savedPayroll.penalty_days !== null && savedPayroll.penalty_days !== undefined)
+                    ? Number(savedPayroll.penalty_days) || 0
+                    : 0;
+                const deductionDays = isPaidRecord
+                    ? (Number(savedPayroll?.deduction_days) || 0)
+                    : (present > 0 ? (autoPenaltyMap[matchedKey] || autoPenaltyMap[empIdLower] || 0) : 0);
+
                 const dailyRate = totalDays > 0 ? salary / totalDays : 0;
-                const calculatedProrated = Math.round(dailyRate * (present + extraDays));
+                const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays - deductionDays - penaltyDays));
                 const hasAttendanceChanged = Boolean(
                     savedPayroll &&
                     savedPayroll.total_present !== null &&
@@ -1031,9 +1127,9 @@ const Payroll = () => {
                     name,                      // 1: Name
                     salary,                    // 2: Basic salary
                     totalDays,                 // 3: Total days
-                    present,                   // 4: Attendance
+                    Math.max(0, present - deductionDays - penaltyDays), // 4: Attendance (reflects deduction & penalty)
                     extraDays,                 // 5: Extra Days
-                    proratedSalary,            // 6: Basic salary (Prorated)
+                    proratedSalary,            // 6: Basic salary 
                     advDeduction,              // 7: Monthly Advance
                     fixedAdvBalance,           // 8: Fixed Advance (NON-EDITABLE)
                     breakageDeduction,         // 9: Brakeges
@@ -1052,88 +1148,97 @@ const Payroll = () => {
                     emp.ifsc_code || '',       // 22: ifsc_code
                     emp.beneficiary_name || '', // 23: beneficiary_name
                     emp.joining_company_name || '', // 24: shop_name
-                    emp.candidate_photo || null // 25: candidate_photo
+                    emp.candidate_photo || null, // 25: candidate_photo
+                    penaltyDays,               // 26: Penalty (days)
+                    deductionDays              // 27: Deduction (days)
                 ];
             });
 
             const unmatchedRows = Object.values(unmatchedMap)
                 .filter(emp => !isInactiveRecord(emp.id, emp.name))
                 .map(emp => {
-                const empIdLower = emp.id.toLowerCase();
-                const savedPayroll = payrollMap[empIdLower];
+                    const empIdLower = emp.id.toLowerCase();
+                    const savedPayroll = payrollMap[empIdLower];
 
-                const breakageDeduction = savedPayroll ? (Number(savedPayroll.breakage_deduction) || 0) : 0;
-                const medicalDeduction = savedPayroll ? (Number(savedPayroll.medical_deduction) || 0) : 0;
-                const rtoDeduction = savedPayroll ? (Number(savedPayroll.rto_deduction) || 0) : 0;
-                const seasonalBonus = savedPayroll ? (Number(savedPayroll.seasonal_bonus) || 0) : 0;
-                const referralBonus = savedPayroll ? (Number(savedPayroll.referral_bonus) || 0) : 0;
-                const wayOff = savedPayroll ? (Number(savedPayroll.way_off) || Number(savedPayroll.way_off_deduction) || 0) : 0;
+                    const breakageDeduction = (savedPayroll && Number(savedPayroll.breakage_deduction) > 0) ? Number(savedPayroll.breakage_deduction) : ((advanceMap[empIdLower] || {}).breakageDeduction || 0);
+                    const medicalDeduction = (savedPayroll && Number(savedPayroll.medical_deduction) > 0) ? Number(savedPayroll.medical_deduction) : ((advanceMap[empIdLower] || {}).medicalDeduction || 0);
+                    const rtoDeduction = savedPayroll ? (Number(savedPayroll.rto_deduction) || 0) : 0;
+                    const seasonalBonus = savedPayroll ? (Number(savedPayroll.seasonal_bonus) || 0) : 0;
+                    const referralBonus = savedPayroll ? (Number(savedPayroll.referral_bonus) || 0) : 0;
+                    const wayOff = savedPayroll ? (Number(savedPayroll.way_off) || Number(savedPayroll.way_off_deduction) || 0) : 0;
 
-                const present = emp.present + (payableLeavesMap[empIdLower] || 0);
-                const extraDays = (savedPayroll && savedPayroll.extra_days !== null && savedPayroll.extra_days !== undefined)
-                    ? Number(savedPayroll.extra_days)
-                    : ((emp.hasFriday && emp.hasSaturday && emp.hasSunday) ? 2 : 0);
+                    const present = emp.present + (payableLeavesMap[empIdLower] || 0);
+                    const extraDays = (savedPayroll && savedPayroll.extra_days !== null && savedPayroll.extra_days !== undefined)
+                        ? Number(savedPayroll.extra_days)
+                        : ((emp.hasFriday && emp.hasSaturday && emp.hasSunday) ? 2 : 0);
 
-                const salary = (savedPayroll && savedPayroll.salary !== null && savedPayroll.salary !== undefined)
-                    ? Number(savedPayroll.salary)
-                    : 0;
+                    const salary = (savedPayroll && savedPayroll.salary !== null && savedPayroll.salary !== undefined)
+                        ? Number(savedPayroll.salary)
+                        : 0;
 
-                const adv = advanceMap[empIdLower] || { advanceDeduction: 0, fixedAdvanceAmount: 0, fixedAdvanceDeduction: 0 };
-                const isPaidRecord = savedPayroll?.status?.toString().toLowerCase().trim() === 'paid';
-                const hasSavedAdvance =
-                    savedPayroll &&
-                    savedPayroll.advance_deduction !== null &&
-                    savedPayroll.advance_deduction !== undefined;
-                const advDeduction = isPaidRecord
-                    ? (Number(savedPayroll.advance_deduction) || 0)
-                    : (hasSavedAdvance
-                        ? Number(savedPayroll.advance_deduction)
-                        : (adv.advanceDeduction > 0 ? adv.advanceDeduction : 0));
+                    const adv = advanceMap[empIdLower] || { advanceDeduction: 0, fixedAdvanceAmount: 0, fixedAdvanceDeduction: 0 };
+                    const isPaidRecord = savedPayroll?.status?.toString().toLowerCase().trim() === 'paid';
+                    const hasSavedAdvance =
+                        savedPayroll &&
+                        savedPayroll.advance_deduction !== null &&
+                        savedPayroll.advance_deduction !== undefined;
+                    const advDeduction = isPaidRecord
+                        ? (Number(savedPayroll.advance_deduction) || 0)
+                        : (hasSavedAdvance
+                            ? Number(savedPayroll.advance_deduction)
+                            : (adv.advanceDeduction > 0 ? adv.advanceDeduction : 0));
 
-                const fixedAdvBalance = adv.fixedAdvanceAmount || (savedPayroll ? Number(savedPayroll.fixed_advance) || Number(savedPayroll.fixed_advance_amount) || 0 : 0);
+                    const fixedAdvBalance = adv.fixedAdvanceAmount || (savedPayroll ? Number(savedPayroll.fixed_advance) || Number(savedPayroll.fixed_advance_amount) || 0 : 0);
 
-                const dailyRate = totalDays > 0 ? salary / totalDays : 0;
-                const calculatedProrated = Math.round(dailyRate * (present + extraDays));
-                const hasAttendanceChanged = Boolean(
-                    savedPayroll &&
-                    savedPayroll.total_present !== null &&
-                    savedPayroll.total_present !== undefined &&
-                    Number(savedPayroll.total_present) !== present
-                );
-                const savedProrated = savedPayroll ? Number(savedPayroll.prorated_salary) : null;
-                const proratedSalary = (!isPaidRecord && hasAttendanceChanged)
-                    ? calculatedProrated
-                    : ((savedProrated !== null && savedProrated !== undefined && savedPayroll) ? savedProrated : calculatedProrated);
-                const unmatchedNetSalary = Math.round(Math.max(0, proratedSalary - breakageDeduction - medicalDeduction - rtoDeduction + seasonalBonus + referralBonus - advDeduction + wayOff));
+                    const penaltyDays = (savedPayroll && savedPayroll.penalty_days !== null && savedPayroll.penalty_days !== undefined)
+                        ? Number(savedPayroll.penalty_days) || 0
+                        : 0;
+                    const deductionDays = isPaidRecord
+                        ? (Number(savedPayroll?.deduction_days) || 0)
+                        : (autoPenaltyMap[matchedKey] || autoPenaltyMap[empIdLower] || 0);
 
-                return [
-                    emp.id,                    // 0: Emp ID
-                    emp.name,                  // 1: Name
-                    salary,                    // 2: Basic salary
-                    totalDays,                 // 3: Total days
-                    present,                   // 4: Attendance
-                    extraDays,                 // 5: Extra Days
-                    proratedSalary,            // 6: Basic salary (Prorated)
-                    advDeduction,              // 7: Monthly Advance
-                    fixedAdvBalance,           // 8: Fixed Advance (NON-EDITABLE)
-                    breakageDeduction,         // 9: Brakeges
-                    medicalDeduction,          // 10: Medical
-                    rtoDeduction,              // 11: RTO
-                    seasonalBonus,             // 12: Seasonal Bonus
-                    referralBonus,             // 13: Refferal Bonus
-                    wayOff,                    // 14: Way Off
-                    unmatchedNetSalary,        // 15: Final Salary
-                    false,                     // 16: isVerified (Unmatched/unverified)
-                    '-',                       // 17: Date of joining
-                    emp.present,               // 18: originalPresent
-                    emp.extra,                 // 19: originalExtra
-                    '',                        // 20: mobile_no
-                    '',                        // 21: current_account_no
-                    '',                        // 22: ifsc_code
-                    '',                        // 23: beneficiary_name
-                    ''                         // 24: shop_name
-                ];
-            });
+                    const dailyRate = totalDays > 0 ? salary / totalDays : 0;
+                    const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays - penaltyDays));
+                    const hasAttendanceChanged = Boolean(
+                        savedPayroll &&
+                        savedPayroll.total_present !== null &&
+                        savedPayroll.total_present !== undefined &&
+                        Number(savedPayroll.total_present) !== present
+                    );
+                    const savedProrated = savedPayroll ? Number(savedPayroll.prorated_salary) : null;
+                    const proratedSalary = (!isPaidRecord && hasAttendanceChanged)
+                        ? calculatedProrated
+                        : ((savedProrated !== null && savedProrated !== undefined && savedPayroll) ? savedProrated : calculatedProrated);
+                    const unmatchedNetSalary = Math.round(Math.max(0, proratedSalary - breakageDeduction - medicalDeduction - rtoDeduction + seasonalBonus + referralBonus - advDeduction + wayOff));
+
+                    return [
+                        emp.id,                    // 0: Emp ID
+                        emp.name,                  // 1: Name
+                        salary,                    // 2: Basic salary
+                        totalDays,                 // 3: Total days
+                        Math.max(0, present - deductionDays - penaltyDays), // 4: Attendance (reflects deduction & penalty)
+                        extraDays,                 // 5: Extra Days
+                        proratedSalary,            // 6: Basic salary
+                        advDeduction,              // 7: Monthly Advance
+                        fixedAdvBalance,           // 8: Fixed Advance (NON-EDITABLE)
+                        breakageDeduction,         // 9: Brakeges
+                        medicalDeduction,          // 10: Medical
+                        rtoDeduction,              // 11: RTO
+                        seasonalBonus,             // 12: Seasonal Bonus
+                        referralBonus,             // 13: Refferal Bonus
+                        wayOff,                    // 14: Way Off
+                        unmatchedNetSalary,        // 15: Final Salary
+                        false,                     // 16: isVerified (Unmatched/unverified)
+                        '-',                       // 17: Date of joining
+                        emp.present,               // 18: originalPresent
+                        emp.extra,                 // 19: originalExtra
+                        '',                        // 20: mobile_no
+                        '',                        // 21: current_account_no
+                        '',                        // 22: ifsc_code
+                        '',                        // 23: beneficiary_name
+                        ''                         // 24: shop_name
+                    ];
+                });
 
             // Filter active unpaid rows for Salary Sheet and hold rows for Hold Tab
             const activeSalaryVerifiedRows = verifiedRows.filter(r => {
@@ -1212,11 +1317,21 @@ const Payroll = () => {
                 const totalDays = Number(newRow[3]) || 30;
                 const attendance = Number(newRow[4]) || 0;
                 const extraDays = Number(newRow[5]) || 0;
+                if (colIndex === 26) {
+                    newRow[26] = Math.max(0, Math.round((Number(newRow[26]) || 0) * 2) / 2);
+                }
+                const penaltyDays = Number(newRow[26]) || 0;
+                const deductionDays = Number(newRow[27]) || 0;
+                const origPresent = Number(newRow[18]) || attendance;
 
-                // If Salary (colIndex 2), Extra Days (colIndex 5), Total Days (colIndex 3), or Attendance (colIndex 4) was edited, recompute Prorated Salary (colIndex 6)
-                if (colIndex === 2 || colIndex === 5 || colIndex === 3 || colIndex === 4) {
+                // If Salary (colIndex 2), Extra Days (colIndex 5), Total Days (colIndex 3), Attendance (colIndex 4), or Penalty (colIndex 26) was edited, recompute Attendance & Prorated Salary (colIndex 6)
+                if (colIndex === 2 || colIndex === 5 || colIndex === 3 || colIndex === 4 || colIndex === 26) {
+                    if (colIndex === 26) {
+                        newRow[4] = Math.max(0, origPresent - deductionDays - penaltyDays);
+                    }
+                    const effectivePresent = colIndex === 26 ? origPresent : attendance;
                     const dailyRate = totalDays > 0 ? baseSalary / totalDays : 0;
-                    newRow[6] = Math.round(dailyRate * (attendance + extraDays));
+                    newRow[6] = Math.round(dailyRate * Math.max(0, effectivePresent + extraDays - deductionDays - penaltyDays));
                 }
 
                 const prorated = Number(newRow[6]) || 0;
@@ -1288,7 +1403,7 @@ const Payroll = () => {
                 'Breakage',
                 'Medical',
                 'RTO',
-                'Prorated Salary',
+                'Basic salary',
                 'Seasonal Bonus',
                 'Referral Bonus',
                 'Way Off',
@@ -1434,6 +1549,7 @@ const Payroll = () => {
                     extra_days: Number(row[5]) || 0,
                     salary: Number(row[2]) || 0,
                     prorated_salary: Number(row[6]) || 0,
+                    penalty_days: Number(row[26]) || 0,
                     advance_deduction: Number(row[7]) || 0,
                     fixed_advance_amount: Number(row[8]) || 0,
                     breakage_deduction: Number(row[9]) || 0,
@@ -1539,6 +1655,7 @@ const Payroll = () => {
                 extra_days: Number(row[5]) || 0,
                 salary: Number(row[2]) || 0,
                 prorated_salary: Number(row[6]) || 0,
+                penalty_days: Number(row[26]) || 0,
                 advance_deduction: Number(row[7]) || 0,
                 fixed_advance_amount: Number(row[8]) || 0,
                 breakage_deduction: Number(row[9]) || 0,
@@ -1656,6 +1773,7 @@ const Payroll = () => {
                 extra_days: Number(row[5]) || 0,
                 salary: Number(row[2]) || 0,
                 prorated_salary: Number(row[6]) || 0,
+                penalty_days: Number(row[26]) || 0,
                 advance_deduction: Number(row[7]) || 0,
                 fixed_advance: Number(row[8]) || 0,
                 fixed_advance_amount: Number(row[8]) || 0,
@@ -2377,387 +2495,410 @@ const Payroll = () => {
                             {/* Table View */}
                             <div className="overflow-x-auto max-h-[66vh] scrollbar-thin max-w-full">
                                 <table className="w-full min-w-[1300px] text-xs text-left border-collapse">
-                            <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10 text-[11px] shadow-2xs">
-                                <tr>
-                                    {(activeTab === 'salary' || activeTab === 'hold') && (
-                                        <th className="px-3 py-2.5 font-bold text-slate-600 w-10 text-center bg-slate-50">
-                                            <input
-                                                type="checkbox"
-                                                checked={paginatedRows.filter(r => r[16] === true).length > 0 && paginatedRows.filter(r => r[16] === true).every(row => selectedEmpIds.has(row[0]?.toString()))}
-                                                onChange={(e) => {
-                                                    const newSelected = new Set(selectedEmpIds);
-                                                    paginatedRows.forEach(row => {
-                                                        const isVer = (activeTab === 'salary' || activeTab === 'hold') ? (row[16] === true) : true;
-                                                        const id = row[0]?.toString();
-                                                        if (id && isVer) {
-                                                            if (e.target.checked) {
-                                                                newSelected.add(id);
-                                                            } else {
-                                                                newSelected.delete(id);
-                                                            }
-                                                        }
-                                                    });
-                                                    setSelectedEmpIds(newSelected);
-                                                }}
-                                                className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer accent-indigo-600"
-                                                title="Select all verified employees"
-                                            />
-                                        </th>
-                                    )}
-                                    {(activeTab === 'salary' ? salaryData.headers : activeTab === 'hold' ? holdData.headers : historyData.headers)
-                                        .filter(header => !hiddenColumns.has(header))
-                                        .map((header, idx) => {
-                                            const hName = header?.toLowerCase() || '';
-                                            const isDeduction = hName.includes('advance') || hName.includes('brakeges') || hName.includes('breakage') || hName.includes('medical') || hName.includes('rto');
-                                            const isEarning = hName.includes('salary') || hName.includes('bonus') || hName.includes('way off');
-                                            const isAttendance = hName.includes('days') || hName.includes('attendance') || hName.includes('present');
-                                            const isFinal = hName.includes('final') || hName.includes('net');
-
-                                            let headerColor = "text-slate-600";
-                                            if (isFinal) headerColor = "text-emerald-800 bg-emerald-50/70 font-bold";
-                                            else if (isDeduction) headerColor = "text-rose-800 bg-rose-50/50";
-                                            else if (isEarning) headerColor = "text-emerald-800 bg-emerald-50/30";
-                                            else if (isAttendance) headerColor = "text-indigo-800 bg-indigo-50/30";
-
-                                            const isAlignRight = isDeduction || isEarning || isFinal;
-
-                                            return (
-                                                <th
-                                                    key={idx}
-                                                    className={`px-3 py-2.5 font-bold whitespace-nowrap text-[11px] uppercase tracking-wider ${headerColor} ${isAlignRight ? 'text-right' : hName === 'name' ? 'text-left' : 'text-center'}`}
-                                                >
-                                                    {header}
-                                                </th>
-                                            );
-                                        })}
-                                </tr>
-                            </thead>
-                            <tbody className="divide-y divide-slate-100 font-medium text-xs">
-                                {paginatedRows.map((row, idx) => {
-                                    const headersList = activeTab === 'salary' ? salaryData.headers : activeTab === 'hold' ? holdData.headers : historyData.headers;
-                                    const cleanRow = row.slice(0, headersList.length);
-                                    const isVerified = (activeTab === 'salary' || activeTab === 'hold') ? (row[16] === true) : true;
-                                    const isRowSelected = (activeTab === 'salary' || activeTab === 'hold') && isVerified && selectedEmpIds.has(row[0]?.toString());
-                                    const isEditable = canModify && isRowSelected;
-                                    const shopVal = activeTab === 'history' ? (row[20] || '') : (row[24] || '');
-                                    const cellsToRender = (activeTab === 'salary' || activeTab === 'hold')
-                                        ? headersList.map((header, j) => ({ header, cell: row[j + 1] }))
-                                        : cleanRow.map((cell, j) => ({ header: headersList[j], cell }));
-
-                                    return (
-                                        <tr
-                                            key={idx}
-                                            className={`transition-colors ${isRowSelected
-                                                ? 'bg-indigo-50/40 border-l-4 border-l-indigo-600 hover:bg-indigo-50/60'
-                                                : isVerified
-                                                    ? 'hover:bg-slate-50/80 bg-white'
-                                                    : 'bg-slate-50/50 hover:bg-slate-100/60 opacity-85'
-                                                }`}
-                                        >
+                                    <thead className="bg-slate-50 border-b border-slate-200 sticky top-0 z-10 text-[11px] shadow-2xs">
+                                        <tr>
                                             {(activeTab === 'salary' || activeTab === 'hold') && (
-                                                <td className="px-3 py-2 text-center">
+                                                <th className="px-3 py-2.5 font-bold text-slate-600 w-10 text-center bg-slate-50">
                                                     <input
                                                         type="checkbox"
-                                                        disabled={!isVerified}
-                                                        checked={isVerified && selectedEmpIds.has(row[0]?.toString())}
+                                                        checked={paginatedRows.filter(r => r[16] === true).length > 0 && paginatedRows.filter(r => r[16] === true).every(row => selectedEmpIds.has(row[0]?.toString()))}
                                                         onChange={(e) => {
-                                                            if (!isVerified) return;
                                                             const newSelected = new Set(selectedEmpIds);
-                                                            const id = row[0]?.toString();
-                                                            if (id) {
-                                                                if (e.target.checked) {
-                                                                    newSelected.add(id);
-                                                                } else {
-                                                                    newSelected.delete(id);
+                                                            paginatedRows.forEach(row => {
+                                                                const isVer = (activeTab === 'salary' || activeTab === 'hold') ? (row[16] === true) : true;
+                                                                const id = row[0]?.toString();
+                                                                if (id && isVer) {
+                                                                    if (e.target.checked) {
+                                                                        newSelected.add(id);
+                                                                    } else {
+                                                                        newSelected.delete(id);
+                                                                    }
                                                                 }
-                                                            }
+                                                            });
                                                             setSelectedEmpIds(newSelected);
                                                         }}
-                                                        className={`w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 accent-indigo-600 ${!isVerified ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
-                                                        title={!isVerified ? "Unverified employee cannot be selected" : "Select employee row to edit numbers or run actions"}
+                                                        className="w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 cursor-pointer accent-indigo-600"
+                                                        title="Select all verified employees"
                                                     />
-                                                </td>
+                                                </th>
                                             )}
-                                            {cellsToRender
-                                                .filter(({ header }) => !hiddenColumns.has(header))
-                                                .map(({ header, cell }, j) => {
-                                                    const headerName = header?.toLowerCase() || '';
+                                            {(activeTab === 'salary' ? salaryData.headers : activeTab === 'hold' ? holdData.headers : historyData.headers)
+                                                .filter(header => !hiddenColumns.has(header))
+                                                .map((header, idx) => {
+                                                    const hName = header?.toLowerCase() || '';
+                                                    const isDeduction = hName.includes('advance') || hName.includes('brakeges') || hName.includes('breakage') || hName.includes('medical') || hName.includes('rto');
+                                                    const isEarning = hName.includes('salary') || hName.includes('bonus') || hName.includes('way off');
+                                                    const isAttendance = hName.includes('days') || hName.includes('attendance') || hName.includes('present');
+                                                    const isFinal = hName.includes('final') || hName.includes('net');
 
-                                                    let cellClass = "px-3 py-2 text-slate-700 text-center";
-                                                    let content = cell;
+                                                    let headerColor = "text-slate-600";
+                                                    if (isFinal) headerColor = "text-emerald-800 bg-emerald-50/70 font-bold";
+                                                    else if (isDeduction) headerColor = "text-rose-800 bg-rose-50/50";
+                                                    else if (isEarning) headerColor = "text-emerald-800 bg-emerald-50/30";
+                                                    else if (isAttendance) headerColor = "text-indigo-800 bg-indigo-50/30";
 
-                                                    // Column Index Mapping for handleManualInputChange:
-                                                    // 2: Salary, 5: Extra Days, 6: Prorated, 7: Monthly Adv, 9: Breakage, 10: Medical, 11: RTO, 12: Seasonal, 13: Referral, 14: Way Off
-                                                    const colIndexMap = {
-                                                        'salary': 2,
-                                                        'basic salary': 2,
-                                                        'extra days': 5,
-                                                        'extra 2 days': 5,
-                                                        'basic salary (prorated)': 6,
-                                                        'prorated salary': 6,
-                                                        'monthly advance': 7,
-                                                        'brakeges': 9,
-                                                        'breakage': 9,
-                                                        'medical': 10,
-                                                        'rto': 11,
-                                                        'seasonal bonus': 12,
-                                                        'refferal bonus': 13,
-                                                        'referral bonus': 13,
-                                                        'way off': 14
-                                                    };
-
-                                                    if (headerName === 'name') {
-                                                        cellClass = "px-3 py-1.5 text-slate-900 text-left";
-                                                        const empIdKey = row[0]?.toString()?.trim()?.toLowerCase();
-                                                        const empNameKey = String(cell)?.trim()?.toLowerCase();
-                                                        const candidatePhoto = row[25] || (empIdKey && empPhotoMap[empIdKey]) || (empNameKey && empPhotoMap[empNameKey]) || null;
-
-                                                        content = (
-                                                            <div className="flex items-center gap-2 min-w-[180px]">
-                                                                <button
-                                                                    type="button"
-                                                                    onClick={() => openPreviewWindow(row, 'timecard')}
-                                                                    className="relative flex-shrink-0 cursor-pointer group"
-                                                                    title="Click to view employee profile & timecard"
-                                                                >
-                                                                    {candidatePhoto ? (
-                                                                        <img
-                                                                            src={candidatePhoto}
-                                                                            alt=""
-                                                                            className="w-6.5 h-6.5 rounded-full object-cover border border-slate-200 shadow-2xs group-hover:ring-1 group-hover:ring-indigo-500 transition-all flex-shrink-0"
-                                                                            onError={(e) => { e.currentTarget.style.display = 'none'; }}
-                                                                        />
-                                                                    ) : (
-                                                                        <div className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 group-hover:ring-1 group-hover:ring-indigo-500 transition-all shadow-2xs flex-shrink-0">
-                                                                            {cell ? String(cell).charAt(0).toUpperCase() : '?'}
-                                                                        </div>
-                                                                    )}
-                                                                </button>
-                                                                <div className="flex flex-col min-w-0">
-                                                                    <button
-                                                                        type="button"
-                                                                        onClick={() => openPreviewWindow(row, 'timecard')}
-                                                                        className="font-bold text-slate-900 hover:text-indigo-600 text-left transition-colors cursor-pointer text-xs truncate leading-tight"
-                                                                        title="Click to view employee overview & timecard"
-                                                                    >
-                                                                        {cell}
-                                                                    </button>
-                                                                    <div className="flex items-center gap-1 mt-0.5 leading-none">
-                                                                        <span className="font-mono text-[11px] text-slate-400 font-medium">
-                                                                            ID: {row[0]}
-                                                                        </span>
-                                                                        {shopVal && (
-                                                                            <span className="text-[11px] text-slate-400 font-medium truncate max-w-[80px]">
-                                                                                • {shopVal}
-                                                                            </span>
-                                                                        )}
-                                                                        {!isVerified && (
-                                                                            <span className="text-[10px] text-amber-700 bg-amber-50 px-1 py-0.2 rounded font-semibold border border-amber-200">
-                                                                                Unverified
-                                                                            </span>
-                                                                        )}
-                                                                        {isRowSelected && (
-                                                                            <span className="text-[10px] text-indigo-700 bg-indigo-50 px-1 py-0.2 rounded font-bold border border-indigo-200">
-                                                                                Editing
-                                                                            </span>
-                                                                        )}
-                                                                    </div>
-                                                                </div>
-                                                            </div>
-                                                        );
-                                                    } else if (headerName === 'emp id' || headerName.includes('id')) {
-                                                        cellClass = "px-3 py-2 font-mono text-slate-500 font-semibold text-center";
-                                                        content = cell || '-';
-                                                    } else if (headerName === 'total days') {
-                                                        cellClass = "px-3 py-2 text-center text-slate-500 font-mono";
-                                                        content = cell;
-                                                    } else if (headerName === 'attendance' || headerName === 'present') {
-                                                        cellClass = "px-3 py-2 text-center";
-                                                        content = (
-                                                            <span className="font-mono text-xs font-bold text-indigo-600 bg-indigo-50/70 px-1.5 py-0.2 rounded">
-                                                                {cell}
-                                                            </span>
-                                                        );
-                                                    } else if (headerName === 'extra days' || headerName === 'extra 2 days') {
-                                                        cellClass = "px-3 py-2 text-center";
-                                                        content = isEditable ? (
-                                                            <input
-                                                                type="number"
-                                                                value={cell === 0 ? '0' : cell}
-                                                                placeholder="0"
-                                                                onChange={(e) => handleManualInputChange(row[0], 5, e.target.value)}
-                                                                className="w-12 px-1 py-0.5 border border-indigo-300 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-500/20 rounded text-center font-mono text-xs font-bold bg-white text-indigo-600 outline-none shadow-2xs transition-all"
-                                                            />
-                                                        ) : (
-                                                            <span className={`font-mono text-xs font-semibold ${Number(cell) > 0 ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
-                                                                {Number(cell) > 0 ? `+${cell}` : '0'}
-                                                            </span>
-                                                        );
-                                                    } else if (headerName === 'fixed advance') {
-                                                        cellClass = "px-3 py-2 font-mono text-slate-600 text-right";
-                                                        content = Number(cell) > 0 ? `₹${Number(cell).toLocaleString()}` : <span className="text-slate-300 font-normal">—</span>;
-                                                    } else if (headerName === 'final salary' || headerName === 'net salary') {
-                                                        cellClass = "px-3 py-2 text-right";
-                                                        content = (
-                                                            <span className="font-mono text-xs tabular-nums font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60 inline-block shadow-2xs">
-                                                                ₹{Math.round(Number(cell) || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
-                                                            </span>
-                                                        );
-                                                    } else if (colIndexMap[headerName] !== undefined && (activeTab === 'salary' || activeTab === 'hold')) {
-                                                        const targetIndex = colIndexMap[headerName];
-                                                        cellClass = "px-3 py-2 text-right";
-                                                        content = isEditable ? (
-                                                            <input
-                                                                type="number"
-                                                                value={cell === 0 ? '' : cell}
-                                                                placeholder="0"
-                                                                onChange={(e) => handleManualInputChange(row[0], targetIndex, e.target.value)}
-                                                                className="w-20 px-1.5 py-0.5 border border-indigo-300 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-500/20 rounded text-right font-mono text-xs font-semibold bg-white text-slate-900 outline-none shadow-2xs transition-all"
-                                                            />
-                                                        ) : (
-                                                            <span className="font-mono text-xs tabular-nums text-slate-700 font-medium">
-                                                                {Number(cell) > 0 ? `₹${Number(cell).toLocaleString()}` : <span className="text-slate-300 font-normal">—</span>}
-                                                            </span>
-                                                        );
-                                                    } else if (headerName === 'action') {
-                                                        cellClass = "px-3 py-2 text-center whitespace-nowrap";
-                                                        if (typeof cell === 'object' && cell !== null && cell.type === 'action') {
-                                                            content = (
-                                                                <button
-                                                                    onClick={() => setSelectedPayslip(cell)}
-                                                                    className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] !rounded-md transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
-                                                                >
-                                                                    <FileText size={11} />
-                                                                    View PDF
-                                                                </button>
-                                                            );
-                                                        } else {
-                                                            content = '-';
-                                                        }
-                                                    } else {
-                                                        // Generic fallback for history tab currency/number columns
-                                                        const isNum = !isNaN(Number(cell)) && cell !== '' && cell !== null;
-                                                        if (isNum && (headerName.includes('salary') || headerName.includes('advance') || headerName.includes('bonus') || headerName.includes('breakage') || headerName.includes('medical') || headerName.includes('rto') || headerName.includes('way off'))) {
-                                                            cellClass = "px-3 py-2 font-mono text-slate-600 text-right tabular-nums text-xs";
-                                                            content = Number(cell) > 0 ? `₹${Number(cell).toLocaleString()}` : <span className="text-slate-300 font-normal">—</span>;
-                                                        } else {
-                                                            cellClass = "px-3 py-2 text-slate-700 text-center";
-                                                            content = cell ?? '-';
-                                                        }
-                                                    }
+                                                    const isAlignRight = isDeduction || isEarning || isFinal;
 
                                                     return (
-                                                        <td key={j} className={cellClass}>
-                                                            {content}
-                                                        </td>
+                                                        <th
+                                                            key={idx}
+                                                            className={`px-3 py-2.5 font-bold whitespace-nowrap text-[11px] uppercase tracking-wider ${headerColor} ${isAlignRight ? 'text-right' : hName === 'name' ? 'text-left' : 'text-center'}`}
+                                                        >
+                                                            {header}
+                                                        </th>
                                                     );
                                                 })}
                                         </tr>
-                                    );
-                                })}
+                                    </thead>
+                                    <tbody className="divide-y divide-slate-100 font-medium text-xs">
+                                        {paginatedRows.map((row, idx) => {
+                                            const headersList = activeTab === 'salary' ? salaryData.headers : activeTab === 'hold' ? holdData.headers : historyData.headers;
+                                            const cleanRow = row.slice(0, headersList.length);
+                                            const isVerified = (activeTab === 'salary' || activeTab === 'hold') ? (row[16] === true) : true;
+                                            const isRowSelected = (activeTab === 'salary' || activeTab === 'hold') && isVerified && selectedEmpIds.has(row[0]?.toString());
+                                            const isEditable = canModify && isRowSelected;
+                                            const shopVal = activeTab === 'history' ? (row[20] || '') : (row[24] || '');
+                                            const headerRowIdxMap = {
+                                                'Name': 1,
+                                                'Salary': 2,
+                                                'Total days': 3,
+                                                'Attendance': 4,
+                                                'Extra Days': 5,
+                                                'Deduction': 27,
+                                                'Penalty': 26,
+                                                'Basic salary': 6,
+                                                'Monthly Advance': 7,
+                                                'Fixed Advance': 8,
+                                                'Brakeges': 9,
+                                                'Medical': 10,
+                                                'RTO': 11,
+                                                'Seasonal Bonus': 12,
+                                                'Refferal Bonus': 13,
+                                                'Way Off': 14,
+                                                'Final Salary': 15
+                                            };
+                                            const cellsToRender = (activeTab === 'salary' || activeTab === 'hold')
+                                                ? headersList.map((header, j) => ({
+                                                    header,
+                                                    cell: headerRowIdxMap[header] !== undefined ? row[headerRowIdxMap[header]] : row[j + 1]
+                                                }))
+                                                : cleanRow.map((cell, j) => ({ header: headersList[j], cell }));
 
-                                {filteredRows.length === 0 && (
-                                    <tr>
-                                        <td colSpan={22} className="text-center py-12 bg-slate-50/30">
-                                            <div className="flex flex-col items-center justify-center text-slate-400 gap-1.5">
-                                                <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400">
-                                                    <HelpCircle size={20} />
-                                                </div>
-                                                <p className="font-bold text-slate-700 text-xs">
-                                                    {currentDataSet.rows?.length === 0 && activeTab === 'salary' && !isFutureMonth
-                                                        ? 'No unpaid payroll records for this month'
-                                                        : 'No payroll records found'}
-                                                </p>
-                                                <p className="text-[11px] text-slate-400">
-                                                    {currentDataSet.rows?.length === 0 && activeTab === 'salary' && !isFutureMonth
-                                                        ? 'All staff for this month may already be marked paid in Payment History or moved to Hold Tab'
-                                                        : 'Try modifying search filters, month selection or verify database records'}
-                                                </p>
-                                                {(searchTerm || selectedShop !== 'ALL') && (
-                                                    <button
-                                                        type="button"
-                                                        onClick={() => { setSearchTerm(''); setSelectedShop('ALL'); setCurrentPage(1); }}
-                                                        className="mt-1 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors cursor-pointer"
-                                                    >
-                                                        Clear filters
-                                                    </button>
-                                                )}
-                                            </div>
-                                        </td>
-                                    </tr>
-                                )}
-                            </tbody>
+                                            return (
+                                                <tr
+                                                    key={idx}
+                                                    className={`transition-colors ${isRowSelected
+                                                        ? 'bg-indigo-50/40 border-l-4 border-l-indigo-600 hover:bg-indigo-50/60'
+                                                        : isVerified
+                                                            ? 'hover:bg-slate-50/80 bg-white'
+                                                            : 'bg-slate-50/50 hover:bg-slate-100/60 opacity-85'
+                                                        }`}
+                                                >
+                                                    {(activeTab === 'salary' || activeTab === 'hold') && (
+                                                        <td className="px-3 py-2 text-center">
+                                                            <input
+                                                                type="checkbox"
+                                                                disabled={!isVerified}
+                                                                checked={isVerified && selectedEmpIds.has(row[0]?.toString())}
+                                                                onChange={(e) => {
+                                                                    if (!isVerified) return;
+                                                                    const newSelected = new Set(selectedEmpIds);
+                                                                    const id = row[0]?.toString();
+                                                                    if (id) {
+                                                                        if (e.target.checked) {
+                                                                            newSelected.add(id);
+                                                                        } else {
+                                                                            newSelected.delete(id);
+                                                                        }
+                                                                    }
+                                                                    setSelectedEmpIds(newSelected);
+                                                                }}
+                                                                className={`w-3.5 h-3.5 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500 accent-indigo-600 ${!isVerified ? 'opacity-30 cursor-not-allowed' : 'cursor-pointer'}`}
+                                                                title={!isVerified ? "Unverified employee cannot be selected" : "Select employee row to edit numbers or run actions"}
+                                                            />
+                                                        </td>
+                                                    )}
+                                                    {cellsToRender
+                                                        .filter(({ header }) => !hiddenColumns.has(header))
+                                                        .map(({ header, cell }, j) => {
+                                                            const headerName = header?.toLowerCase() || '';
 
-                            {/* Summary Totals Footer Row */}
-                            {filteredRows.length > 0 && (
-                                <tfoot className="bg-slate-100/95 border-t-2 border-slate-300 font-bold text-xs sticky bottom-0 z-10 backdrop-blur-sm">
-                                    <tr>
-                                        {(activeTab === 'salary' || activeTab === 'hold') && (
-                                            <td className="px-3 py-2 text-center text-slate-400 font-mono text-[11px]">
-                                                ∑
-                                            </td>
+                                                            let cellClass = "px-3 py-2 text-slate-700 text-center";
+                                                            let content = cell;
+
+                                                            // Column Index Mapping for handleManualInputChange:
+                                                            // 2: Salary, 5: Extra Days, 6: Prorated, 7: Monthly Adv, 9: Breakage, 10: Medical, 11: RTO, 12: Seasonal, 13: Referral, 14: Way Off
+                                                            const colIndexMap = {
+                                                                'salary': 2,
+                                                                'basic salary': 2,
+                                                                'extra days': 5,
+                                                                'extra 2 days': 5,
+                                                                'basic salary': 6,
+                                                                'prorated salary': 6,
+                                                                'monthly advance': 7,
+                                                                'brakeges': 9,
+                                                                'breakage': 9,
+                                                                'medical': 10,
+                                                                'rto': 11,
+                                                                'seasonal bonus': 12,
+                                                                'refferal bonus': 13,
+                                                                'referral bonus': 13,
+                                                                'way off': 14,
+                                                                'penalty': 26
+                                                            };
+
+                                                            if (headerName === 'name') {
+                                                                cellClass = "px-3 py-1.5 text-slate-900 text-left";
+                                                                const empIdKey = row[0]?.toString()?.trim()?.toLowerCase();
+                                                                const empNameKey = String(cell)?.trim()?.toLowerCase();
+                                                                const candidatePhoto = row[25] || (empIdKey && empPhotoMap[empIdKey]) || (empNameKey && empPhotoMap[empNameKey]) || null;
+
+                                                                content = (
+                                                                    <div className="flex items-center gap-2 min-w-[180px]">
+                                                                        <button
+                                                                            type="button"
+                                                                            onClick={() => openPreviewWindow(row, 'timecard')}
+                                                                            className="relative flex-shrink-0 cursor-pointer group"
+                                                                            title="Click to view employee profile & timecard"
+                                                                        >
+                                                                            {candidatePhoto ? (
+                                                                                <img
+                                                                                    src={candidatePhoto}
+                                                                                    alt=""
+                                                                                    className="w-6.5 h-6.5 rounded-full object-cover border border-slate-200 shadow-2xs group-hover:ring-1 group-hover:ring-indigo-500 transition-all flex-shrink-0"
+                                                                                    onError={(e) => { e.currentTarget.style.display = 'none'; }}
+                                                                                />
+                                                                            ) : (
+                                                                                <div className="w-6.5 h-6.5 rounded-full flex items-center justify-center text-[11px] font-bold bg-indigo-50 text-indigo-700 border border-indigo-100 group-hover:ring-1 group-hover:ring-indigo-500 transition-all shadow-2xs flex-shrink-0">
+                                                                                    {cell ? String(cell).charAt(0).toUpperCase() : '?'}
+                                                                                </div>
+                                                                            )}
+                                                                        </button>
+                                                                        <div className="flex flex-col min-w-0">
+                                                                            <button
+                                                                                type="button"
+                                                                                onClick={() => openPreviewWindow(row, 'timecard')}
+                                                                                className="font-bold text-slate-900 hover:text-indigo-600 text-left transition-colors cursor-pointer text-xs truncate leading-tight"
+                                                                                title="Click to view employee overview & timecard"
+                                                                            >
+                                                                                {cell}
+                                                                            </button>
+                                                                            <div className="flex items-center gap-1 mt-0.5 leading-none">
+                                                                                <span className="font-mono text-[11px] text-slate-400 font-medium">
+                                                                                    ID: {row[0]}
+                                                                                </span>
+                                                                                {shopVal && (
+                                                                                    <span className="text-[11px] text-slate-400 font-medium truncate max-w-[80px]">
+                                                                                        • {shopVal}
+                                                                                    </span>
+                                                                                )}
+                                                                                {!isVerified && (
+                                                                                    <span className="text-[10px] text-amber-700 bg-amber-50 px-1 py-0.2 rounded font-semibold border border-amber-200">
+                                                                                        Unverified
+                                                                                    </span>
+                                                                                )}
+                                                                                {isRowSelected && (
+                                                                                    <span className="text-[10px] text-indigo-700 bg-indigo-50 px-1 py-0.2 rounded font-bold border border-indigo-200">
+                                                                                        Editing
+                                                                                    </span>
+                                                                                )}
+                                                                            </div>
+                                                                        </div>
+                                                                    </div>
+                                                                );
+                                                            } else if (headerName === 'emp id' || headerName.includes('id')) {
+                                                                cellClass = "px-3 py-2 font-mono text-slate-500 font-semibold text-center";
+                                                                content = cell || '-';
+                                                            } else if (headerName === 'total days') {
+                                                                cellClass = "px-3 py-2 text-center text-slate-500 font-mono";
+                                                                content = cell;
+                                                            } else if (headerName === 'attendance' || headerName === 'present') {
+                                                                cellClass = "px-3 py-2 text-center";
+                                                                content = (
+                                                                    <span className="font-mono text-xs font-bold text-indigo-600 bg-indigo-50/70 px-1.5 py-0.2 rounded">
+                                                                        {cell}
+                                                                    </span>
+                                                                );
+                                                            } else if (headerName === 'extra days' || headerName === 'extra 2 days') {
+                                                                cellClass = "px-3 py-2 text-center";
+                                                                content = isEditable ? (
+                                                                    <input
+                                                                        type="number"
+                                                                        value={cell === 0 ? '0' : cell}
+                                                                        placeholder="0"
+                                                                        onChange={(e) => handleManualInputChange(row[0], 5, e.target.value)}
+                                                                        className="w-12 px-1 py-0.5 border border-indigo-300 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-500/20 rounded text-center font-mono text-xs font-bold bg-white text-indigo-600 outline-none shadow-2xs transition-all"
+                                                                    />
+                                                                ) : (
+                                                                    <span className={`font-mono text-xs font-semibold ${Number(cell) > 0 ? 'text-indigo-600 font-bold' : 'text-slate-400'}`}>
+                                                                        {Number(cell) > 0 ? `+${cell}` : '0'}
+                                                                    </span>
+                                                                );
+                                                            } else if (headerName === 'fixed advance') {
+                                                                cellClass = "px-3 py-2 font-mono text-slate-600 text-right";
+                                                                content = Number(cell) > 0 ? `₹${Number(cell).toLocaleString()}` : <span className="text-slate-300 font-normal">—</span>;
+                                                            } else if (headerName === 'final salary' || headerName === 'net salary') {
+                                                                cellClass = "px-3 py-2 text-right";
+                                                                content = (
+                                                                    <span className="font-mono text-xs tabular-nums font-bold text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded border border-emerald-200/60 inline-block shadow-2xs">
+                                                                        ₹{Math.round(Number(cell) || 0).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 0 })}
+                                                                    </span>
+                                                                );
+                                                            } else if (colIndexMap[headerName] !== undefined && (activeTab === 'salary' || activeTab === 'hold')) {
+                                                                const targetIndex = colIndexMap[headerName];
+                                                                cellClass = "px-3 py-2 text-right";
+                                                                content = isEditable ? (
+                                                                    <input
+                                                                        type="number"
+                                                                        value={cell === 0 ? '' : cell}
+                                                                        placeholder="0"
+                                                                        onChange={(e) => handleManualInputChange(row[0], targetIndex, e.target.value)}
+                                                                        className="w-20 px-1.5 py-0.5 border border-indigo-300 focus:border-indigo-600 focus:ring-1 focus:ring-indigo-500/20 rounded text-right font-mono text-xs font-semibold bg-white text-slate-900 outline-none shadow-2xs transition-all"
+                                                                    />
+                                                                ) : (
+                                                                    <span className="font-mono text-xs tabular-nums text-slate-700 font-medium">
+                                                                        {Number(cell) > 0 ? `₹${Number(cell).toLocaleString()}` : <span className="text-slate-300 font-normal">—</span>}
+                                                                    </span>
+                                                                );
+                                                            } else if (headerName === 'action') {
+                                                                cellClass = "px-3 py-2 text-center whitespace-nowrap";
+                                                                if (typeof cell === 'object' && cell !== null && cell.type === 'action') {
+                                                                    content = (
+                                                                        <button
+                                                                            onClick={() => setSelectedPayslip(cell)}
+                                                                            className="px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-[11px] !rounded-md transition-all flex items-center gap-1 mx-auto cursor-pointer shadow-2xs"
+                                                                        >
+                                                                            <FileText size={11} />
+                                                                            View PDF
+                                                                        </button>
+                                                                    );
+                                                                } else {
+                                                                    content = '-';
+                                                                }
+                                                            } else {
+                                                                // Generic fallback for history tab currency/number columns
+                                                                const isNum = !isNaN(Number(cell)) && cell !== '' && cell !== null;
+                                                                if (isNum && (headerName.includes('salary') || headerName.includes('advance') || headerName.includes('bonus') || headerName.includes('breakage') || headerName.includes('medical') || headerName.includes('rto') || headerName.includes('way off'))) {
+                                                                    cellClass = "px-3 py-2 font-mono text-slate-600 text-right tabular-nums text-xs";
+                                                                    content = Number(cell) > 0 ? `₹${Number(cell).toLocaleString()}` : <span className="text-slate-300 font-normal">—</span>;
+                                                                } else {
+                                                                    cellClass = "px-3 py-2 text-slate-700 text-center";
+                                                                    content = cell ?? '-';
+                                                                }
+                                                            }
+
+                                                            return (
+                                                                <td key={j} className={cellClass}>
+                                                                    {content}
+                                                                </td>
+                                                            );
+                                                        })}
+                                                </tr>
+                                            );
+                                        })}
+
+                                        {filteredRows.length === 0 && (
+                                            <tr>
+                                                <td colSpan={22} className="text-center py-12 bg-slate-50/30">
+                                                    <div className="flex flex-col items-center justify-center text-slate-400 gap-1.5">
+                                                        <div className="w-10 h-10 rounded-xl bg-slate-100 flex items-center justify-center text-slate-400">
+                                                            <HelpCircle size={20} />
+                                                        </div>
+                                                        <p className="font-bold text-slate-700 text-xs">
+                                                            {currentDataSet.rows?.length === 0 && activeTab === 'salary' && !isFutureMonth
+                                                                ? 'No unpaid payroll records for this month'
+                                                                : 'No payroll records found'}
+                                                        </p>
+                                                        <p className="text-[11px] text-slate-400">
+                                                            {currentDataSet.rows?.length === 0 && activeTab === 'salary' && !isFutureMonth
+                                                                ? 'All staff for this month may already be marked paid in Payment History or moved to Hold Tab'
+                                                                : 'Try modifying search filters, month selection or verify database records'}
+                                                        </p>
+                                                        {(searchTerm || selectedShop !== 'ALL') && (
+                                                            <button
+                                                                type="button"
+                                                                onClick={() => { setSearchTerm(''); setSelectedShop('ALL'); setCurrentPage(1); }}
+                                                                className="mt-1 px-2.5 py-1 text-[11px] font-semibold text-indigo-600 bg-indigo-50 hover:bg-indigo-100 rounded-md transition-colors cursor-pointer"
+                                                            >
+                                                                Clear filters
+                                                            </button>
+                                                        )}
+                                                    </div>
+                                                </td>
+                                            </tr>
                                         )}
-                                        {(activeTab === 'salary' ? salaryData.headers : activeTab === 'hold' ? holdData.headers : historyData.headers)
-                                            .filter(header => !hiddenColumns.has(header))
-                                            .map((header, idx) => {
-                                                const hName = header?.toLowerCase() || '';
-                                                if (hName === 'name') {
-                                                    return (
-                                                        <td key={idx} className="px-3 py-2 text-left text-slate-900 font-bold whitespace-nowrap text-xs">
-                                                            Total Summary ({filteredRowsForSummary.length} staff)
-                                                        </td>
-                                                    );
-                                                }
-                                                if (hName === 'emp id' || hName.includes('id')) {
-                                                    return <td key={idx} className="px-3 py-2 text-center text-slate-400 font-mono text-[11px]">—</td>;
-                                                }
-                                                if (hName === 'salary' || hName === 'basic salary') {
-                                                    return (
-                                                        <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-slate-900 font-bold whitespace-nowrap text-xs">
-                                                            ₹{totalBaseSalarySum.toLocaleString()}
-                                                        </td>
-                                                    );
-                                                }
-                                                if (hName === 'basic salary (prorated)' || hName === 'prorated salary') {
-                                                    return (
-                                                        <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-slate-900 font-bold whitespace-nowrap text-xs">
-                                                            ₹{totalProratedSum.toLocaleString()}
-                                                        </td>
-                                                    );
-                                                }
-                                                if (hName === 'monthly advance' || hName === 'advance') {
-                                                    return (
-                                                        <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-rose-700 font-bold whitespace-nowrap text-xs">
-                                                            ₹{totalDeductionsSum.toLocaleString()}
-                                                        </td>
-                                                    );
-                                                }
-                                                if (hName === 'fixed advance') {
-                                                    return (
-                                                        <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 font-bold whitespace-nowrap text-xs">
-                                                            ₹{totalFixedAdvSum.toLocaleString()}
-                                                        </td>
-                                                    );
-                                                }
-                                                if (hName === 'final salary' || hName === 'net salary') {
-                                                    return (
-                                                        <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-emerald-800 font-extrabold whitespace-nowrap text-xs">
-                                                            ₹{totalNetPayableSum.toLocaleString()}
-                                                        </td>
-                                                    );
-                                                }
-                                                return (
-                                                    <td key={idx} className="px-3 py-2 text-center text-slate-400 font-mono text-[11px]">
-                                                        —
+                                    </tbody>
+
+                                    {/* Summary Totals Footer Row */}
+                                    {filteredRows.length > 0 && (
+                                        <tfoot className="bg-slate-100/95 border-t-2 border-slate-300 font-bold text-xs sticky bottom-0 z-10 backdrop-blur-sm">
+                                            <tr>
+                                                {(activeTab === 'salary' || activeTab === 'hold') && (
+                                                    <td className="px-3 py-2 text-center text-slate-400 font-mono text-[11px]">
+                                                        ∑
                                                     </td>
-                                                );
-                                            })}
-                                    </tr>
-                                </tfoot>
-                            )}
-                        </table>
-                    </div>
-                    {renderPagination()}
+                                                )}
+                                                {(activeTab === 'salary' ? salaryData.headers : activeTab === 'hold' ? holdData.headers : historyData.headers)
+                                                    .filter(header => !hiddenColumns.has(header))
+                                                    .map((header, idx) => {
+                                                        const hName = header?.toLowerCase() || '';
+                                                        if (hName === 'name') {
+                                                            return (
+                                                                <td key={idx} className="px-3 py-2 text-left text-slate-900 font-bold whitespace-nowrap text-xs">
+                                                                    Total Summary ({filteredRowsForSummary.length} staff)
+                                                                </td>
+                                                            );
+                                                        }
+                                                        if (hName === 'emp id' || hName.includes('id')) {
+                                                            return <td key={idx} className="px-3 py-2 text-center text-slate-400 font-mono text-[11px]">—</td>;
+                                                        }
+                                                        if (hName === 'salary' || hName === 'basic salary') {
+                                                            return (
+                                                                <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-slate-900 font-bold whitespace-nowrap text-xs">
+                                                                    ₹{totalBaseSalarySum.toLocaleString()}
+                                                                </td>
+                                                            );
+                                                        }
+                                                        if (hName === 'basic salary' || hName === 'prorated salary') {
+                                                            return (
+                                                                <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-slate-900 font-bold whitespace-nowrap text-xs">
+                                                                    ₹{totalProratedSum.toLocaleString()}
+                                                                </td>
+                                                            );
+                                                        }
+                                                        if (hName === 'monthly advance' || hName === 'advance') {
+                                                            return (
+                                                                <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-rose-700 font-bold whitespace-nowrap text-xs">
+                                                                    ₹{totalDeductionsSum.toLocaleString()}
+                                                                </td>
+                                                            );
+                                                        }
+                                                        if (hName === 'fixed advance') {
+                                                            return (
+                                                                <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-slate-700 font-bold whitespace-nowrap text-xs">
+                                                                    ₹{totalFixedAdvSum.toLocaleString()}
+                                                                </td>
+                                                            );
+                                                        }
+                                                        if (hName === 'final salary' || hName === 'net salary') {
+                                                            return (
+                                                                <td key={idx} className="px-3 py-2 text-right font-mono tabular-nums text-emerald-800 font-extrabold whitespace-nowrap text-xs">
+                                                                    ₹{totalNetPayableSum.toLocaleString()}
+                                                                </td>
+                                                            );
+                                                        }
+                                                        return (
+                                                            <td key={idx} className="px-3 py-2 text-center text-slate-400 font-mono text-[11px]">
+                                                                —
+                                                            </td>
+                                                        );
+                                                    })}
+                                            </tr>
+                                        </tfoot>
+                                    )}
+                                </table>
+                            </div>
+                            {renderPagination()}
                         </>
                     )}
                 </div>
