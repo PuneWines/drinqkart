@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from "react";
 import { useParams } from "react-router-dom";
+import { handleJwtExpired } from "../../../lib/supabase";
 import { getPortalSupabaseClient, getStoredPurchaseToken } from "../utils/portalAuth";
 import PortalPhoneGate from "../components/PortalPhoneGate";
 const supabase = new Proxy({}, { get: (_, prop) => getPortalSupabaseClient("transporter")[prop] });
@@ -107,6 +108,7 @@ const TransporterPortal = () => {
 
     } catch (err) {
       console.error("Error loading transporter portal data:", err);
+      if (handleJwtExpired(err)) return;
       setError("Unable to load portal records. Please check the portal link.");
     } finally {
       setLoading(false);
