@@ -50,6 +50,7 @@ export default function ReqStockReport() {
   const [minSale, setMinSale] = useState('');
   const [orderDays, setOrderDays] = useState(DEFAULT_ORDER_DAYS);
   const [shopFilter, setShopFilter] = useState('');
+  const [traderFilter, setTraderFilter] = useState('');
   const [search, setSearch] = useState('');
   const [page, setPage] = useState(1);
   const [sort, setSort] = useState({ key: 'order', dir: 'desc' });
@@ -75,6 +76,7 @@ export default function ReqStockReport() {
   };
 
   const shops = useMemo(() => [...new Set(rows.map((r) => r.store_name).filter(Boolean))].sort(), [rows]);
+  const traders = useMemo(() => [...new Set(rows.map((r) => r.party_name).filter(Boolean))].sort(), [rows]);
 
   const rangeDays = Math.max(1, daysBetween(startDate, endDate) + 1);
   const days = Number(orderDays) || 0;
@@ -84,12 +86,14 @@ export default function ReqStockReport() {
     const perShopItem = new Map();
     rows.forEach((r) => {
       if (shopFilter && r.store_name !== shopFilter) return;
+      if (traderFilter && r.party_name !== traderFilter) return;
       const key = `${r.store_name}||${r.item_id}`;
       let s = perShopItem.get(key);
       if (!s) {
         s = {
           itemId: r.item_id,
           name: r.item_description,
+          partyName: r.party_name || '-',
           lastDate: r.snapshot_date,
           closing: Number(r.closing_qty) || 0,
           sale: 0,
@@ -115,6 +119,7 @@ export default function ReqStockReport() {
         it = {
           itemId: s.itemId,
           name: s.name,
+          partyName: s.partyName,
           sale: 0,
           current: 0,
           bottlesPerCase: s.bottlesPerCase || 0
@@ -134,7 +139,7 @@ export default function ReqStockReport() {
       const orderBox = bpc > 0 ? Math.round((order / bpc) * 100) / 100 : 0;
       return { ...it, perDay, order, bpc, orderBox };
     });
-  }, [rows, shopFilter, rangeDays, days]);
+  }, [rows, shopFilter, traderFilter, rangeDays, days]);
 
   const visible = useMemo(() => {
     const term = search.trim().toLowerCase();
@@ -248,21 +253,35 @@ export default function ReqStockReport() {
             </select>
           </div>
 
-          <div className="flex items-center gap-2 text-xs font-semibold text-slate-500 whitespace-nowrap sm:ml-auto">
-            <span className="flex items-center h-9 bg-slate-50 px-3 rounded-xl border border-slate-200/60">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
+            <Store size={14} className="text-slate-400 shrink-0" />
+            <select
+              value={traderFilter}
+              onChange={(e) => { setTraderFilter(e.target.value); setPage(1); }}
+              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+            >
+              <option value="">All Traders</option>
+              {traders.map((t) => (
+                <option key={t} value={t}>{t}</option>
+              ))}
+            </select>
+          </div>
+
+          <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-500 whitespace-nowrap sm:ml-auto">
+            <span className="flex items-center h-8 bg-slate-50 px-2.5 rounded-lg border border-slate-200/60">
               Items:&nbsp;<b className="text-indigo-900">{visible.length.toLocaleString()}</b>
             </span>
-            <span className="flex items-center h-9 bg-slate-50 px-3 rounded-xl border border-slate-200/60">
+            <span className="flex items-center h-8 bg-slate-50 px-2.5 rounded-lg border border-slate-200/60">
               Order:&nbsp;<b className="text-indigo-900">{fmtQty(totalOrder)}</b>
             </span>
-            <span className="flex items-center h-9 bg-slate-50 px-3 rounded-xl border border-slate-200/60">
+            <span className="flex items-center h-8 bg-slate-50 px-2.5 rounded-lg border border-slate-200/60">
               Order Box:&nbsp;<b className="text-emerald-700">{fmtBox(totalOrderBox)}</b>
             </span>
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 h-9 bg-slate-50 border border-slate-200 px-2.5 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
             <Calendar size={13} className="text-slate-400 shrink-0" />
             <span className="text-[11px] font-semibold text-slate-500">From:</span>
             <input
@@ -273,7 +292,7 @@ export default function ReqStockReport() {
               className="bg-transparent text-xs text-slate-700 outline-none font-medium"
             />
           </div>
-          <div className="flex items-center gap-1.5 h-9 bg-slate-50 border border-slate-200 px-2.5 rounded-xl">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
             <Calendar size={13} className="text-slate-400 shrink-0" />
             <span className="text-[11px] font-semibold text-slate-500">To:</span>
             <input
@@ -293,13 +312,13 @@ export default function ReqStockReport() {
               setEndDate(def.end);
               setPage(1);
             }}
-            className="h-9 text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold px-3 rounded-xl hover:bg-indigo-50 transition cursor-pointer"
+            className="h-8 text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold px-2.5 rounded-lg hover:bg-indigo-50 transition cursor-pointer"
             title="Reset to the last 7 days"
           >
             Reset (7D)
           </button>
 
-          <div className="flex items-center gap-1.5 h-9 bg-slate-50 border border-slate-200 px-2.5 rounded-xl">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
             <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Sale threshold (min):</span>
             <input
               type="number"
@@ -308,11 +327,11 @@ export default function ReqStockReport() {
               onChange={(e) => { setMinSale(e.target.value); setPage(1); }}
               placeholder="0"
               title="Show items whose Sale is greater than this value"
-              className="w-16 bg-transparent text-xs text-slate-700 outline-none font-medium"
+              className="w-12 bg-transparent text-xs text-slate-700 outline-none font-medium"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 h-9 bg-slate-50 border border-slate-200 px-2.5 rounded-xl">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
             <span className="text-[11px] font-semibold text-slate-500 whitespace-nowrap">Order for (days):</span>
             <input
               type="number"
@@ -320,7 +339,7 @@ export default function ReqStockReport() {
               value={orderDays}
               onChange={(e) => setOrderDays(e.target.value)}
               title="Order quantity = per day x this many days"
-              className="w-14 bg-transparent text-xs text-slate-700 outline-none font-medium"
+              className="w-10 bg-transparent text-xs text-slate-700 outline-none font-medium"
             />
           </div>
           <span className="text-[11px] text-slate-400 font-medium">Per day = sale ÷ {rangeDays} days</span>
@@ -342,6 +361,7 @@ export default function ReqStockReport() {
                 <th className="px-3 py-3 w-12 text-right">#</th>
                 {[
                   ['name', 'Row Labels', ''],
+                  ['partyName', 'Party Name', ''],
                   ['sale', 'Sale', 'text-right'],
                   ['current', 'Current Closing Qty', 'text-right'],
                   ['perDay', 'Per Day', 'text-right'],
@@ -387,6 +407,7 @@ export default function ReqStockReport() {
                       {(page - 1) * PAGE_SIZE + idx + 1}
                     </td>
                     <td className="px-3 py-2.5 font-bold text-slate-900">{it.name || it.itemId}</td>
+                    <td className="px-3 py-2.5 text-slate-600">{it.partyName || '-'}</td>
                     <td className="px-3 py-2.5 text-right font-mono text-amber-600 font-semibold">{fmtQty(it.sale)}</td>
                     <td className="px-3 py-2.5 text-right font-mono text-slate-700">{fmtQty(it.current)}</td>
                     <td className="px-3 py-2.5 text-right font-mono text-slate-700">{fmtQty(it.perDay)}</td>

@@ -47,6 +47,7 @@ const AdminAdvance = () => {
   // Shop-based access control + shop filter
   const { allowedSet, isShopAllowed, resolveShopName, shopNames, isScoped } = useHrShopScope();
   const [selectedShop, setSelectedShop] = useState('ALL');
+  const [selectedCategory, setSelectedCategory] = useState('ALL');
   const scopeList = (list) => list.filter(r => isShopAllowed(r.shopName));
   const monthlyPending = useMemo(() => scopeList(rawMonthlyPending), [rawMonthlyPending, allowedSet]);
   const monthlyHistory = useMemo(() => scopeList(rawMonthlyHistory), [rawMonthlyHistory, allowedSet]);
@@ -100,12 +101,27 @@ const AdminAdvance = () => {
     setLoading(true);
     setTableLoading(true);
     try {
-      // 1. Fetch active employees to resolve names
-      const { data: dbEmployees, error: empError } = await supabase
-        .from('hr_management_employees')
-        .select('employee_id, name_as_per_aadhar, joining_company_name');
+      // Fetch all 4 tables in parallel instead of sequentially
+      const [empRes, advRes, payRes, incRes] = await Promise.all([
+        supabase
+          .from('hr_management_employees')
+          .select('employee_id, name_as_per_aadhar, joining_company_name'),
+        supabase
+          .from('hr_management_advance_requests')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('hr_management_advance_payments')
+          .select('*')
+          .order('created_at', { ascending: false }),
+        supabase
+          .from('hr_incentives')
+          .select('*')
+          .order('created_at', { ascending: false }),
+      ]);
 
-      if (empError) throw empError;
+      if (empRes.error) throw empRes.error;
+      const dbEmployees = empRes.data;
       setEmployeesList(dbEmployees || []);
 
       const employeeMap = {};
@@ -118,12 +134,7 @@ const AdminAdvance = () => {
         }
       });
 
-      // 2. Fetch advance requests from Supabase
-      const { data: advances, error: advError } = await supabase
-        .from('hr_management_advance_requests')
-        .select('*')
-        .order('created_at', { ascending: false });
-
+      const { data: advances, error: advError } = advRes;
       if (advError) {
         if (advError.code === '42P01' || advError.message?.includes('relation "advance_requests" does not exist')) {
           setShowSchemaModal(true);
@@ -133,25 +144,16 @@ const AdminAdvance = () => {
         }
       }
 
-      // 3. Fetch payment logs for remaining amount calculation
       let paymentsList = [];
-      try {
-        const { data: payments, error: payError } = await supabase
-          .from('hr_management_advance_payments')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (!payError && payments) paymentsList = payments;
-      } catch (e) {
+      if (!payRes.error && payRes.data) {
+        paymentsList = payRes.data;
+      } else if (payRes.error) {
         console.warn("hr_management_advance_payments not available yet");
       }
 
-      // 3b. Fetch incentives from hr_incentives
-      try {
-        const { data: incData, error: incError } = await supabase
-          .from('hr_incentives')
-          .select('*')
-          .order('created_at', { ascending: false });
-        if (!incError && incData) {
+      if (!incRes.error && incRes.data) {
+        const incData = incRes.data;
+        if (incData) {
           setIncentives(incData.map((inc) => {
             const empKey = inc.employee_id ? inc.employee_id.toLowerCase().trim() : '';
             return {
@@ -173,7 +175,7 @@ const AdminAdvance = () => {
             };
           }));
         }
-      } catch (e) {
+      } else if (incRes.error) {
         console.warn("hr_incentives not available yet");
       }
 
@@ -497,6 +499,9 @@ const AdminAdvance = () => {
 
     if (selectedShop !== 'ALL') {
       list = list.filter(item => resolveShopName(item.shopName).toLowerCase() === selectedShop.toLowerCase());
+    }
+    if (selectedCategory !== 'ALL') {
+      list = list.filter(item => (item.type || '').toLowerCase().includes(selectedCategory.toLowerCase()));
     }
 
     if (startDate) {
@@ -833,6 +838,23 @@ const AdminAdvance = () => {
                 {shopOptions.map(shop => (
                   <option key={shop} value={shop}>{shop}</option>
                 ))}
+              </select>
+              <ChevronDown size={11} className="text-slate-400 absolute right-2 pointer-events-none" />
+            </div>
+
+            {/* Category Selector */}
+            <div className="h-8 flex items-center gap-1.5 bg-slate-50 hover:bg-slate-100/70 border border-slate-200 px-2.5 rounded-lg text-[11px] transition-colors relative">
+              <Filter size={13} className="text-slate-400 shrink-0" />
+              <span className="text-[10px] font-bold text-slate-400 uppercase tracking-wider shrink-0">Type</span>
+              <select
+                value={selectedCategory}
+                onChange={(e) => setSelectedCategory(e.target.value)}
+                className="bg-transparent focus:outline-none font-bold text-slate-700 cursor-pointer pr-4"
+              >
+                <option value="ALL">All Types</option>
+                <option value="Monthly Advance">Monthly Advance</option>
+                <option value="Breakage">Breakage</option>
+                <option value="Medical">Medical</option>
               </select>
               <ChevronDown size={11} className="text-slate-400 absolute right-2 pointer-events-none" />
             </div>

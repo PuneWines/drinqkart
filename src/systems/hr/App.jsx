@@ -7,6 +7,7 @@ import Holiday from "./pages/Holiday";
 import Payroll from "./pages/Payroll";
 import MisReport from "./pages/MisReport";
 import AdminAdvance from "./pages/AdminAdvance";
+import EmployeeScore from "./pages/EmployeeScore";
 import { Recruitment, Reports, Settings } from "./pages/StubPages";
 import { Toaster } from "react-hot-toast";
 import JoiningCompany from "./pages/JoiningCompany";
@@ -47,6 +48,7 @@ function HrApp() {
             <Route path="settings" element={<Settings />} />
             <Route path="misreport" element={<MisReport />} />
             <Route path="admin-advance" element={<AdminAdvance />} />
+            <Route path="employee-score" element={<EmployeeScore />} />
             <Route path="roaster" element={<Roaster />} />
           </Routes>
         </main>

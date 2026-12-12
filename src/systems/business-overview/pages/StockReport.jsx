@@ -509,11 +509,11 @@ export default function StockReport() {
               placeholder="Search item, subhead..."
               value={search}
               onChange={(e) => { setSearch(e.target.value); setPage(1); }}
-              className="w-full h-9 pl-9 pr-4 text-xs border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
+              className="w-full h-8 pl-9 pr-3 text-xs border border-slate-200 rounded-lg focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none transition"
             />
           </div>
 
-          <div className="flex items-center gap-1.5 h-9 bg-slate-50 border border-slate-200 px-2.5 rounded-xl">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
             <Store size={14} className="text-slate-400 shrink-0" />
             <select
               value={shopFilter}
@@ -564,8 +564,8 @@ export default function StockReport() {
         </div>
 
         {/* Row 2: date range, options */}
-        <div className="flex flex-wrap items-center gap-2.5">
-          <div className="flex items-center gap-1.5 h-9 bg-slate-50 border border-slate-200 px-2.5 rounded-xl">
+        <div className="flex flex-wrap items-center gap-1.5">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
             <Calendar size={13} className="text-slate-400 shrink-0" />
             <span className="text-[11px] font-semibold text-slate-500">From:</span>
             <input
@@ -576,7 +576,7 @@ export default function StockReport() {
               className="bg-transparent text-xs text-slate-700 outline-none font-medium"
             />
           </div>
-          <div className="flex items-center gap-1.5 h-9 bg-slate-50 border border-slate-200 px-2.5 rounded-xl">
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
             <Calendar size={13} className="text-slate-400 shrink-0" />
             <span className="text-[11px] font-semibold text-slate-500">To:</span>
             <input
@@ -596,7 +596,7 @@ export default function StockReport() {
               setEndDate(def.end);
               setPage(1);
             }}
-            className="h-9 text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold px-3 rounded-xl hover:bg-indigo-50 transition cursor-pointer"
+            className="h-8 text-[11px] text-indigo-600 hover:text-indigo-800 font-semibold px-2.5 rounded-lg hover:bg-indigo-50 transition cursor-pointer"
             title="Reset to the last 7 days"
           >
             Reset (7D)

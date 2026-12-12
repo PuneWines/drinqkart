@@ -37,6 +37,7 @@ import NotSoldStock from './systems/business-overview/pages/NotSoldStock';
 import ReqStockReport from './systems/business-overview/pages/ReqStockReport';
 import BioOrderDashboard from './systems/business-overview/pages/BioOrderDashboard';
 import StockReport from './systems/business-overview/pages/StockReport';
+import StockReport2 from './systems/business-overview/pages/StockReport2';
 import PublicRegister from './systems/hr/pages/PublicRegister';
 import VendorConfirmation from './systems/purchase/pages/VendorConfirmation';
 import TransporterConfirmation from './systems/purchase/pages/TransporterConfirmation';
@@ -279,6 +280,14 @@ const AppLayout = () => {
             element={
               <ConsoleRoute systemId="stock-report">
                 <StockReport />
+              </ConsoleRoute>
+            }
+          />
+          <Route
+            path="/systems/stock-report/report-2"
+            element={
+              <ConsoleRoute systemId="stock-report">
+                <StockReport2 />
               </ConsoleRoute>
             }
           />

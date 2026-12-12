@@ -406,7 +406,13 @@ export default function CurrentStockItems({ hideHeader = false, currentUser, sho
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-200 bg-white">
-              {filteredStockItems.length === 0 ? (
+              {isLoadingRecords || isLoadingMetadata ? (
+                <tr>
+                  <td colSpan={showActions ? 8 : 7} className="px-6 py-12 text-center text-slate-400 font-medium">
+                    Loading stock items...
+                  </td>
+                </tr>
+              ) : filteredStockItems.length === 0 ? (
                 <tr>
                   <td colSpan={showActions ? 8 : 7} className="px-6 py-12 text-center text-slate-400 font-medium">
                     No active stock items found. Check database or filter criteria.

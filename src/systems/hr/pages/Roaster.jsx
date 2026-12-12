@@ -898,8 +898,6 @@ const Roster = () => {
             tab: 'timecard',
             loading: false
         });
-        fetchOverviewPayroll(emp);
-        fetchOverviewMonthData(currentM, emp);
     };
 
     const handleOpenAssignModal = (employeeId, date) => {

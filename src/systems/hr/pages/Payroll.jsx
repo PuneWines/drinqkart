@@ -201,10 +201,6 @@ const Payroll = () => {
             tab: initialTab,
             loading: false
         });
-
-        fetchAttendanceLogsForModal(empObj, modalMonth);
-        fetchEmployeePayrollForModal(empObj);
-        fetchEmployeeLearningForModal(empObj);
     };
 
     const PAYROLL_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby1QHKttecIhZwoyh8-xo_wzqHgxIuFr9Tci8L803T1q0nKkjA1w26soUXSffkMY4E0sQ/exec';
@@ -588,6 +584,9 @@ const Payroll = () => {
                         leavesByEmp.get(k).push(lv);
                     }
                 });
+                const holidayDates = new Set(
+                    (dbHolidays || []).map(h => (h.holiday_date || h.date || '').toString().slice(0, 10)).filter(Boolean)
+                );
                 const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
                 const todayStr = new Date().toISOString().slice(0, 10);
                 const parseMins = (t) => {
@@ -617,7 +616,7 @@ const Payroll = () => {
                             if (pMins !== null && rMins !== null && pMins > rMins + 10) {
                                 totalLateMins += pMins - (rMins + 10);
                             }
-                        } else if ([5, 6, 0].includes(dt.getDay()) && !isOff) {
+                        } else if ([5, 6, 0].includes(dt.getDay()) && !isOff && !holidayDates.has(dStr)) {
                             const hasLeave = empLeaves.some(lv => dStr >= String(lv.from_date).slice(0, 10) && dStr <= String(lv.to_date).slice(0, 10));
                             if (!hasLeave) weekendPenalty += 4;
                         }

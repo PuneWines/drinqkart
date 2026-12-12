@@ -152,6 +152,7 @@ export default function EmployeeOverviewModal({
 }) {
   const [modalMonth, setModalMonth] = useState(initialMonth);
   const [activeTab, setActiveTab] = useState(initialTab);
+  const [empScores, setEmpScores] = useState([]);
   const [loading, setLoading] = useState(false);
 
   const [attendanceLogs, setAttendanceLogs] = useState([]);
@@ -284,7 +285,7 @@ export default function EmployeeOverviewModal({
     if (isOpen && employee) {
       fetchAttendanceData();
     }
-  }, [isOpen, employee, modalMonth, employeeProfile]);
+  }, [isOpen, employee, modalMonth]);
 
   useEffect(() => {
     if (isOpen && employee && activeTab === 'learning') {
@@ -293,7 +294,7 @@ export default function EmployeeOverviewModal({
     if (isOpen && employee && activeTab === 'payslip') {
       fetchPayrollData();
     }
-  }, [isOpen, employee, activeTab, employeeProfile]);
+  }, [isOpen, employee, activeTab]);
 
   const fetchAttendanceData = async () => {
     if (!employee) return;
@@ -982,7 +983,7 @@ export default function EmployeeOverviewModal({
   const totalWorkHrsInt = Math.floor(totalWorkHrsDec);
   const totalWorkMinsInt = Math.round((totalWorkHrsDec - totalWorkHrsInt) * 60);
   const totalWorkFormatted = `${totalWorkHrsInt}h ${totalWorkMinsInt}m`;
-  const totalLateAfterGrace = (dayRows || []).reduce((sum, r) => sum + Math.max(0, (r.lateMinutes || 0) - 10), 0);
+  const totalLateAfterGrace = (dayRows || []).reduce((sum, r) => sum + Math.max(0, (r.lateMins || 0) - 10), 0);
   const lateDeductionDays = Math.floor(totalLateAfterGrace / 240) * 0.5;
   const weekendDeductionDays = (dayRows || []).filter((r) => {
     const st = String(r.status || '').trim().toUpperCase();
@@ -1106,6 +1107,26 @@ export default function EmployeeOverviewModal({
                   }`}
                 >
                   📉 Deduction
+                </button>
+                <button
+                  onClick={() => {
+                    setActiveTab('score');
+                    if (empScores.length === 0) {
+                      supabase
+                        .from('hr_scoring')
+                        .select('*')
+                        .eq('employee_id', String(employee?.employee_id || employee?.empId || employee?.employeeId || employee?.id || '').trim())
+                        .order('created_at', { ascending: false })
+                        .then(({ data }) => {
+                          if (data) setEmpScores(data);
+                        });
+                    }
+                  }}
+                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                    activeTab === 'score' ? 'bg-white text-indigo-950 shadow-md font-bold' : 'text-indigo-200 hover:text-white'
+                  }`}
+                >
+                  🏆 Score
                 </button>
                 <button
                   onClick={() => setActiveTab('payslip')}
@@ -1337,6 +1358,43 @@ export default function EmployeeOverviewModal({
                 </table>
               </div>
             </div>
+          ) : activeTab === 'score' ? (
+            <div className="p-6 space-y-4">
+              <div>
+                <h3 className="text-base font-black text-slate-800">Employee Performance Scores</h3>
+                <p className="text-xs text-slate-500">Scores and remarks recorded in hr_scoring</p>
+              </div>
+              <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-xs text-left border-collapse">
+                  <thead className="bg-slate-50 border-b border-slate-200 text-[10px] uppercase tracking-wider text-slate-500">
+                    <tr>
+                      <th className="py-2.5 px-3">Date</th>
+                      <th className="py-2.5 px-3">Shop</th>
+                      <th className="py-2.5 px-3">Score (%)</th>
+                      <th className="py-2.5 px-3">Remark</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {empScores.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-8 text-center text-slate-400">
+                          No scores recorded yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      empScores.map((s) => (
+                        <tr key={s.id} className="hover:bg-slate-50">
+                          <td className="py-2.5 px-3 font-mono text-slate-700">{s.created_at ? s.created_at.slice(0, 10) : '-'}</td>
+                          <td className="py-2.5 px-3 text-slate-700">{s.shop_name}</td>
+                          <td className="py-2.5 px-3 font-bold text-indigo-600">{s.percentage}%</td>
+                          <td className="py-2.5 px-3 text-slate-600">{s.remark || '—'}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           ) : activeTab === 'deduction' ? (
             <div className="p-6 space-y-4">
               <div>
@@ -1358,13 +1416,13 @@ export default function EmployeeOverviewModal({
                       .filter((r) => {
                         const st = String(r.status || '').trim().toUpperCase();
                         const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
-                        return (r.lateMinutes || 0) > 10 || ((st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy));
+                        return (r.lateMins || 0) > 10 || ((st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy));
                       })
                       .map((r, idx) => {
                         const st = String(r.status || '').trim().toUpperCase();
                         const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
                         const isWeekendAbs = (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
-                        const lateAfterGrace = Math.max(0, (r.lateMinutes || 0) - 10);
+                        const lateAfterGrace = Math.max(0, (r.lateMins || 0) - 10);
                         return (
                           <tr key={`att-${idx}`} className="hover:bg-slate-50">
                             <td className="py-2.5 px-3 font-mono text-slate-700">{r.dateStr || r.displayDate || r.date || r.dateLabel || '-'}</td>
