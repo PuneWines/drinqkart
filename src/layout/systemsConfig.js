@@ -57,6 +57,7 @@ export const systems = [
       { label: 'Payroll', to: '/systems/hr/payroll' },
       { label: 'Roster', to: '/systems/hr/roaster' },
       { label: 'Admin advanced', to: '/systems/hr/admin-advance' },
+      { label: 'Employee Score', to: '/systems/hr/employee-score' },
     ]
   },
   {
@@ -69,6 +70,7 @@ export const systems = [
       { label: 'Form Entry', to: '/systems/inventory?page=form_entry' },
       { label: 'Stock Ledger', to: '/systems/inventory?page=ledger' },
       { label: 'Master Items', to: '/systems/inventory?page=master' },
+      { label: 'Required Snacks', to: '/systems/inventory?page=required_snacks' },
       // { label: 'Users Management', to: '/systems/inventory?page=users' },
     ]
   },
@@ -202,6 +204,7 @@ export const systems = [
       { label: 'Valuation Report', to: '/systems/stock-report/valuation' },
       { label: 'Current Stock', to: '/systems/stock-report/current' },
       { label: 'Stock Report', to: '/systems/stock-report/report' },
+      { label: 'Stock Report 2', to: '/systems/stock-report/report-2' },
       { label: 'Not Sold Stock', to: '/systems/stock-report/not-sold' },
       { label: 'Req Stock Report', to: '/systems/stock-report/req-stock' },
       { label: 'BIO order dashboard', to: '/systems/stock-report/bio-order' }

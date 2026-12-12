@@ -201,10 +201,6 @@ const Payroll = () => {
             tab: initialTab,
             loading: false
         });
-
-        fetchAttendanceLogsForModal(empObj, modalMonth);
-        fetchEmployeePayrollForModal(empObj);
-        fetchEmployeeLearningForModal(empObj);
     };
 
     const PAYROLL_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycby1QHKttecIhZwoyh8-xo_wzqHgxIuFr9Tci8L803T1q0nKkjA1w26soUXSffkMY4E0sQ/exec';

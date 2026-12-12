@@ -132,14 +132,6 @@ export default function Dashboard() {
     const location = useLocation()
     const [pendingVerification, setPendingVerification] = useState(0)
 
-    useEffect(() => {
-        supabase
-            .from('hr_management_employees')
-            .select('id', { count: 'exact', head: true })
-            .eq('verification_status', 'Pending')
-            .then(({ count, error }) => { if (!error) setPendingVerification(count || 0) })
-    }, [])
-
     // Employee stats
     const [totalEmployee, setTotalEmployee] = useState(0)
     const [activeEmployee, setActiveEmployee] = useState(0)
@@ -193,21 +185,32 @@ export default function Dashboard() {
             setTodayDate(todayStr)
 
             const authShops = getUserAuthorizedStores();
+            const todayStrForQuery = new Date().toISOString().split('T')[0];
 
-            // 1. Fetch all employee records from hr_management_employees
-            let hrQuery = supabase
-                .from('hr_management_employees')
-                .select('*')
-                .order('created_at', { ascending: false });
+            // Fetch all 4 independent datasets in parallel instead of sequentially
+            const [hrRes, usersRes, attRes, shopRes] = await Promise.all([
+                supabase
+                    .from('hr_management_employees')
+                    .select('*')
+                    .order('created_at', { ascending: false }),
+                supabase
+                    .from('users')
+                    .select('*'),
+                supabase
+                    .from('hr_management_attendance_logs')
+                    .select('*')
+                    .eq('attendance_date', todayStrForQuery),
+                supabase
+                    .from('shop')
+                    .select('shop_name, full_name, address'),
+            ]);
 
-            const { data: hrData, error: hrError } = await hrQuery;
+            const { data: hrData, error: hrError } = hrRes;
+            if (hrError) throw hrError;
 
-            if (hrError) throw hrError
+            setPendingVerification((hrData || []).filter(e => e.verification_status === 'Pending').length);
 
-            // 2. Fetch users table to cross-reference status set by Master Settings
-            const { data: usersData } = await supabase
-                .from('users')
-                .select('*')
+            const { data: usersData } = usersRes;
 
             const inactiveUsersMap = new Map()
             usersData?.forEach(u => {
@@ -355,12 +358,8 @@ export default function Dashboard() {
                 }
             })
 
-            // 3. Fetch today's attendance logs
-            const { data: attendanceLogs, error: attError } = await supabase
-                .from('hr_management_attendance_logs')
-                .select('*')
-                .eq('attendance_date', todayStr)
-
+            // 3. Use today's attendance logs fetched in parallel above
+            const { data: attendanceLogs, error: attError } = attRes
             if (attError) throw attError
 
             const logsMap = new Map()
@@ -709,9 +708,9 @@ export default function Dashboard() {
                 }
             })
 
-            // Fetch shops dynamically from shop table to guarantee all store locations are listed
+            // Use shops fetched in parallel above
             try {
-                const { data: shopsData } = await supabase.from('shop').select('shop_name, full_name, address')
+                const { data: shopsData } = shopRes
                 if (shopsData && shopsData.length > 0) {
                     shopsData.forEach(s => {
                         if (s.shop_name && s.shop_name.trim()) masterStores.add(s.shop_name.trim())

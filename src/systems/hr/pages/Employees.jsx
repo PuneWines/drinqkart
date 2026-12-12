@@ -366,7 +366,7 @@ export default function EmployeeManagement() {
       setLoading(true)
       const mappedList = []
 
-      // Fetch directly and exclusively from hr_management_employees table
+      // Fetch all 4 independent datasets in parallel instead of sequentially
       let empQuery = supabase
         .from('hr_management_employees')
         .select('*')
@@ -374,24 +374,29 @@ export default function EmployeeManagement() {
 
       empQuery = scopeQueryToUserShops(empQuery, 'joining_company_name');
 
-      const { data: hrData, error: hrError } = await empQuery;
+      const [empRes, logsRes, shopRes, usersRes] = await Promise.all([
+        empQuery,
+        supabase
+          .from('hr_management_attendance_logs')
+          .select('*')
+          .order('attendance_date', { ascending: false }),
+        supabase
+          .from('shop')
+          .select('shop_name, device_serial')
+          .not('device_serial', 'is', null)
+          .neq('device_serial', ''),
+        supabase.from("users").select("employee_id, user_name, status"),
+      ]);
 
-      // Fetch latest attendance logs for each employee to check transfer status (last punch location vs assigned location)
-      const { data: latestLogs, error: logsErr } = await supabase
-        .from('hr_management_attendance_logs')
-        .select('*')
-        .order('attendance_date', { ascending: false });
+      const { data: hrData, error: hrError } = empRes;
+      const { data: latestLogs, error: logsErr } = logsRes;
 
       if (logsErr) {
         console.warn('Could not fetch attendance logs for transfer check:', logsErr);
       }
 
       // Machine serial -> shop name, from the shop table
-      const { data: shopRows } = await supabase
-        .from('shop')
-        .select('shop_name, device_serial')
-        .not('device_serial', 'is', null)
-        .neq('device_serial', '');
+      const { data: shopRows } = shopRes;
       const shopDevices = (shopRows || []).map(s => ({ name: s.shop_name, serial: s.device_serial.trim() }));
 
       // Build map of employee_id -> last punched store name
@@ -409,7 +414,7 @@ export default function EmployeeManagement() {
       }
 
       // Active / Inactive status comes from Master Setting (users table), matched by employee id
-      const { data: userStatusRows } = await supabase.from("users").select("employee_id, user_name, status");
+      const { data: userStatusRows } = usersRes;
       const userStatusById = {};
       const userStatusByName = {};
       (userStatusRows || []).forEach((u) => {

@@ -7,6 +7,7 @@ import MasterManagement from './pages/MasterManagement';
 import SaleHistory from './components/reports/SaleHistory';
 import UserManagement from './pages/UserManagement';
 import FormEntry from './pages/FormEntry';
+import RequiredSnacks from './components/reports/RequiredSnacks';
 
 // Mounted at /systems/inventory/* by the root router (see src/App.jsx). Auth
 // and logout are handled by the unified AuthContext/root sidebar before this
@@ -136,6 +137,16 @@ function App() {
             allowed.includes('entry_cashtally')
           );
         }
+        if (page === 'required_snacks') {
+          return (
+            hasMasterPerm('Required Snacks') ||
+            hasMasterPerm('Stock Ledger') ||
+            hasMasterPerm('Current Stock Details') ||
+            allowed.includes('required_snacks') ||
+            allowed.includes('ledger_closing') ||
+            allowed.includes('ledger_table')
+          );
+        }
         if (page === 'ledger') {
           return (
             hasMasterPerm('Stock Ledger') ||
@@ -213,6 +224,8 @@ function App() {
         return <MasterManagement currentUser={currentUser} />;
       case 'users':
         return <UserManagement currentUser={currentUser} />;
+      case 'required_snacks':
+        return <RequiredSnacks currentUser={currentUser} />;
       default:
         return <Inventory currentUser={currentUser} />;
     }
