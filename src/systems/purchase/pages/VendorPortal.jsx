@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from "react";
 import { useParams } from "react-router-dom";
+import { handleJwtExpired } from "../../../lib/supabase";
 import { supabase as baseSupabase } from "../lib/supabase";
 import { loginPurchasePortal, getPortalSupabaseClient, getStoredPurchaseToken } from "../utils/portalAuth";
 const supabase = new Proxy({}, { get: (_, prop) => getPortalSupabaseClient("vendor")[prop] });
@@ -537,6 +538,7 @@ const VendorPortal = () => {
       return vendorRow;
     } catch (err) {
       console.error("Error loading vendor portal data:", err);
+      if (handleJwtExpired(err)) return;
       setError(err?.message || "Unable to load portal records. Please check the portal link.");
     } finally {
       setLoading(false);
