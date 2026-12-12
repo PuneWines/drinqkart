@@ -8,7 +8,17 @@ const tokenKey = (portalType) => `purchase_token_${portalType}`;
 
 export function getStoredPurchaseToken(portalType) {
   try {
-    return localStorage.getItem(tokenKey(portalType)) || null;
+    const token = localStorage.getItem(tokenKey(portalType)) || null;
+    if (!token) return null;
+    const parts = token.split(".");
+    if (parts.length === 3) {
+      const payload = JSON.parse(atob(parts[1].replace(/-/g, "+").replace(/_/g, "/")));
+      if (payload?.exp && payload.exp * 1000 < Date.now()) {
+        localStorage.removeItem(tokenKey(portalType));
+        return null;
+      }
+    }
+    return token;
   } catch {
     return null;
   }
