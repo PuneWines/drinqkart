@@ -1193,12 +1193,10 @@ const Payroll = () => {
                     const penaltyDays = (savedPayroll && savedPayroll.penalty_days !== null && savedPayroll.penalty_days !== undefined)
                         ? Number(savedPayroll.penalty_days) || 0
                         : 0;
-                    const deductionDays = isPaidRecord
-                        ? (Number(savedPayroll?.deduction_days) || 0)
-                        : (autoPenaltyMap[matchedKey] || autoPenaltyMap[empIdLower] || 0);
+                    const deductionDays = isPaidRecord ? (Number(savedPayroll?.deduction_days) || 0) : 0;
 
                     const dailyRate = totalDays > 0 ? salary / totalDays : 0;
-                    const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays - penaltyDays));
+                    const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays - deductionDays - penaltyDays));
                     const hasAttendanceChanged = Boolean(
                         savedPayroll &&
                         savedPayroll.total_present !== null &&
