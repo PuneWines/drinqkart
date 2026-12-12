@@ -588,6 +588,9 @@ const Payroll = () => {
                         leavesByEmp.get(k).push(lv);
                     }
                 });
+                const holidayDates = new Set(
+                    (dbHolidays || []).map(h => (h.holiday_date || h.date || '').toString().slice(0, 10)).filter(Boolean)
+                );
                 const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
                 const todayStr = new Date().toISOString().slice(0, 10);
                 const parseMins = (t) => {
@@ -617,7 +620,7 @@ const Payroll = () => {
                             if (pMins !== null && rMins !== null && pMins > rMins + 10) {
                                 totalLateMins += pMins - (rMins + 10);
                             }
-                        } else if ([5, 6, 0].includes(dt.getDay()) && !isOff) {
+                        } else if ([5, 6, 0].includes(dt.getDay()) && !isOff && !holidayDates.has(dStr)) {
                             const hasLeave = empLeaves.some(lv => dStr >= String(lv.from_date).slice(0, 10) && dStr <= String(lv.to_date).slice(0, 10));
                             if (!hasLeave) weekendPenalty += 4;
                         }
