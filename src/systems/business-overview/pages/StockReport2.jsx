@@ -14,6 +14,7 @@ export default function StockReport2() {
   const [shopFilter, setShopFilter] = useState('');
   const [typeFilter, setTypeFilter] = useState('');
   const [categoryFilter, setCategoryFilter] = useState('');
+  const [colorFilter, setColorFilter] = useState('');
   const [sort, setSort] = useState({ key: 'requiredStock', direction: 'desc' });
 
   const { rows, loading, refresh } = useStockRange(startDate, endDate);
@@ -111,6 +112,10 @@ export default function StockReport2() {
       if (item.sale <= 0) continue;
       const perDaySale = item.sale / rangeDays;
       const requiredStock = perDaySale * safeThreshold;
+      const ratioPct = requiredStock > 0 ? (item.currentStock / requiredStock) * 100 : 100;
+      const colorCategory =
+        ratioPct > 100 ? 'purple' : ratioPct >= 66 ? 'green' : ratioPct >= 33 ? 'yellow' : 'red';
+      if (colorFilter && colorCategory !== colorFilter) continue;
       list.push({
         ...item,
         perDaySale,
@@ -130,7 +135,7 @@ export default function StockReport2() {
     });
 
     return list;
-  }, [rows, shopFilter, typeFilter, categoryFilter, search, rangeDays, thresholdDays, sort]);
+  }, [rows, shopFilter, typeFilter, categoryFilter, colorFilter, search, rangeDays, thresholdDays, sort]);
 
   const sortArrow = (key) => (sort.key === key ? (sort.direction === 'asc' ? ' ▲' : ' ▼') : ' ↕');
 
@@ -262,6 +267,20 @@ export default function StockReport2() {
               className="w-12 bg-transparent text-xs text-slate-700 outline-none font-medium"
             />
           </div>
+
+          <div className="flex items-center gap-1 h-8 bg-slate-50 border border-slate-200 px-2 rounded-lg">
+            <select
+              value={colorFilter}
+              onChange={(e) => setColorFilter(e.target.value)}
+              className="bg-transparent text-xs font-semibold text-slate-700 outline-none cursor-pointer"
+            >
+              <option value="">All Colors</option>
+              <option value="purple">Purple (&gt;100%)</option>
+              <option value="green">Green (66–100%)</option>
+              <option value="yellow">Yellow (33–66%)</option>
+              <option value="red">Red (&lt;33%)</option>
+            </select>
+          </div>
         </div>
       </div>
 
@@ -296,8 +315,11 @@ export default function StockReport2() {
             <tbody className="divide-y divide-slate-200 bg-white">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="px-6 py-12 text-center text-slate-400 font-medium">
-                    Loading stock report 2...
+                  <td colSpan={7} className="text-center py-12 text-slate-400">
+                    <div className="flex flex-col items-center justify-center gap-2">
+                      <RefreshCw size={20} className="animate-spin text-indigo-600" />
+                      <span className="text-xs font-semibold text-slate-600">Loading stock data...</span>
+                    </div>
                   </td>
                 </tr>
               ) : computedRows.length === 0 ? (

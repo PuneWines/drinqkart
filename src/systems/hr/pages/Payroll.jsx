@@ -1126,9 +1126,15 @@ const Payroll = () => {
                 const penaltyDays = (savedPayroll && savedPayroll.penalty_days !== null && savedPayroll.penalty_days !== undefined)
                     ? Number(savedPayroll.penalty_days) || 0
                     : 0;
+                const hasSavedDeduction =
+                    savedPayroll &&
+                    savedPayroll.deduction_days !== null &&
+                    savedPayroll.deduction_days !== undefined;
                 const deductionDays = isPaidRecord
                     ? (Number(savedPayroll?.deduction_days) || 0)
-                    : (present > 0 ? (autoPenaltyMap[matchedKey] || autoPenaltyMap[empIdLower] || 0) : 0);
+                    : (hasSavedDeduction
+                        ? Number(savedPayroll.deduction_days)
+                        : (present > 0 ? (autoPenaltyMap[matchedKey] || autoPenaltyMap[empIdLower] || 0) : 0));
 
                 const dailyRate = totalDays > 0 ? salary / totalDays : 0;
                 const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays));
@@ -1218,7 +1224,13 @@ const Payroll = () => {
                     const penaltyDays = (savedPayroll && savedPayroll.penalty_days !== null && savedPayroll.penalty_days !== undefined)
                         ? Number(savedPayroll.penalty_days) || 0
                         : 0;
-                    const deductionDays = isPaidRecord ? (Number(savedPayroll?.deduction_days) || 0) : 0;
+                    const hasSavedDeduction =
+                        savedPayroll &&
+                        savedPayroll.deduction_days !== null &&
+                        savedPayroll.deduction_days !== undefined;
+                    const deductionDays = (isPaidRecord || hasSavedDeduction)
+                        ? (Number(savedPayroll?.deduction_days) || 0)
+                        : 0;
 
                     const dailyRate = totalDays > 0 ? salary / totalDays : 0;
                     const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays));
@@ -1343,6 +1355,9 @@ const Payroll = () => {
                 const extraDays = Number(newRow[5]) || 0;
                 if (colIndex === 26) {
                     newRow[26] = Math.max(0, Math.round((Number(newRow[26]) || 0) * 2) / 2);
+                }
+                if (colIndex === 27) {
+                    newRow[27] = Math.max(0, Math.round((Number(newRow[27]) || 0) * 2) / 2);
                 }
                 const penaltyDays = Number(newRow[26]) || 0;
                 const deductionDays = Number(newRow[27]) || 0;
@@ -2654,6 +2669,7 @@ const Payroll = () => {
                                                                 'basic salary': 2,
                                                                 'extra days': 5,
                                                                 'extra 2 days': 5,
+                                                                'deduction': 27,
                                                                 'basic salary': 6,
                                                                 'prorated salary': 6,
                                                                 'monthly advance': 7,
@@ -2778,7 +2794,11 @@ const Payroll = () => {
                                                                     />
                                                                 ) : (
                                                                     <span className="font-mono text-xs tabular-nums text-slate-700 font-medium">
-                                                                        {Number(cell) > 0 ? `₹${Number(cell).toLocaleString()}` : <span className="text-slate-300 font-normal">—</span>}
+                                                                        {(headerName === 'deduction' || headerName === 'penalty')
+                                                                            ? (Number(cell) || 0)
+                                                                            : (Number(cell) > 0
+                                                                                ? `₹${Number(cell).toLocaleString()}`
+                                                                                : <span className="text-slate-300 font-normal">—</span>)}
                                                                     </span>
                                                                 );
                                                             } else if (headerName === 'action') {
