@@ -257,7 +257,9 @@ export const updateShopDataApi = async ({ id, updatedShop }) => {
       .from("shop")
       .update({
         shop_name: updatedShop.shop,
-        given_by: updatedShop.given_by
+        given_by: updatedShop.given_by,
+        updated_at: new Date().toISOString(),
+        updated_by: updatedShop.updated_by || (typeof localStorage !== 'undefined' ? (localStorage.getItem('user-name') || localStorage.getItem('currentUserName')) : null) || 'Unknown',
       })
       .eq("id", id)
       .select()
