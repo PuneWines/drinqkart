@@ -2,8 +2,10 @@ import { useState, useEffect } from 'react'
 import { Building2, Plus, ShieldAlert, CheckCircle, Search, Edit3, Save, X, Calendar, QrCode, Copy, Printer, Lock, Upload, Cpu, CheckCircle2, AlertTriangle, Loader2, Wifi } from 'lucide-react'
 import { supabase } from '../lib/supabase'
 import { ViewOnlyBanner } from '../../../utils/permissionUtils'
+import { useAuth } from '../../../context/AuthContext'
 
 export default function JoiningCompany({ readOnly = false }) {
+  const { user } = useAuth()
   const [companies, setCompanies] = useState([])
   const [loading, setLoading] = useState(true)
   const [saving, setSaving] = useState(false)
@@ -333,7 +335,9 @@ export default function JoiningCompany({ readOnly = false }) {
         contact: editForm.contact.trim() || null,
         email: editForm.email.trim() || null,
         address: editForm.address.trim() || null,
-        qr_link: uploadedQrUrl
+        qr_link: uploadedQrUrl,
+        updated_by: user?.employee_id || user?.emp_id || user?.user_name || null,
+        updated_at: new Date().toISOString()
       }
 
       if (hasLocationColumn && locValue) {
