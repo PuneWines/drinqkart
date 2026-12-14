@@ -990,7 +990,7 @@ export default function EmployeeOverviewModal({
     const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
     return (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
   }).length * 4;
-  const totalPayableDays = Math.max(0, totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave - lateDeductionDays - weekendDeductionDays);
+  const totalPayableDays = Math.max(0, totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave);
 
   return (
     <div

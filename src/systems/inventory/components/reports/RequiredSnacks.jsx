@@ -24,6 +24,7 @@ export default function RequiredSnacks({ currentUser }) {
   const [toDate, setToDate] = useState(defaultTo);
   const [thresholdDays, setThresholdDays] = useState(7);
   const [selectedShopId, setSelectedShopId] = useState('');
+  const [colorFilter, setColorFilter] = useState('');
 
   const [shopsList, setShopsList] = useState([]);
   const [stockItems, setStockItems] = useState([]);
@@ -181,6 +182,11 @@ export default function RequiredSnacks({ currentUser }) {
           ? saleInfo.latestCurrentStock
           : Number(stock.current_stock || 0);
 
+      const ratioPct = requiredStock > 0 ? (currentStock / requiredStock) * 100 : 100;
+      const colorCategory =
+        ratioPct > 100 ? 'purple' : ratioPct >= 66 ? 'green' : ratioPct >= 33 ? 'yellow' : 'red';
+      if (colorFilter && colorCategory !== colorFilter) continue;
+
       matched.push({
         id: `${stock.id || itemName}-${shopName}`,
         shop_name: shopName,
@@ -195,7 +201,7 @@ export default function RequiredSnacks({ currentUser }) {
     }
 
     return sortRows(matched, sort.key, sort.direction);
-  }, [ledgerRows, stockItems, shopsList, selectedShopId, isScoped, assigned, dayCount, thresholdDays, fromDate, toDate, sort]);
+  }, [ledgerRows, stockItems, shopsList, selectedShopId, colorFilter, isScoped, assigned, dayCount, thresholdDays, fromDate, toDate, sort]);
 
   return (
     <div className="space-y-6">
@@ -212,7 +218,7 @@ export default function RequiredSnacks({ currentUser }) {
           </div>
         </div>
 
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
           <div>
             <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
               Shop Outlet
@@ -266,6 +272,23 @@ export default function RequiredSnacks({ currentUser }) {
               onChange={(e) => setThresholdDays(e.target.value)}
               className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
             />
+          </div>
+
+          <div>
+            <label className="block text-[11px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              Stock Color
+            </label>
+            <select
+              value={colorFilter}
+              onChange={(e) => setColorFilter(e.target.value)}
+              className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-amber-500/30"
+            >
+              <option value="">All Colors</option>
+              <option value="purple">Purple (&gt;100%)</option>
+              <option value="green">Green (66–100%)</option>
+              <option value="yellow">Yellow (33–66%)</option>
+              <option value="red">Red (&lt;33%)</option>
+            </select>
           </div>
         </div>
       </div>
