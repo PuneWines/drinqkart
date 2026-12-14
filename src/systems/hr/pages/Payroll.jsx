@@ -873,6 +873,31 @@ const Payroll = () => {
                 }
             });
 
+            // Process unpunched Holidays for active employees (1.0 day per holiday >= DOJ and <= today)
+            const todayIso = new Date().toISOString().split('T')[0];
+            activeEmployees.forEach(emp => {
+                const empId = emp.employee_id?.toString().trim() || '';
+                const empIdLower = empId.toLowerCase();
+                const empNameLower = (emp.name_as_per_aadhar || '').toLowerCase();
+                const matchedKey = empIdToKeyMap[empIdLower] || empIdToKeyMap[empNameLower] || empIdLower || empNameLower;
+                if (!matchedKey || isInactiveRecord(matchedKey)) return;
+
+                const empDoj = empDojMap[matchedKey] || empDojMap[empIdLower] || (emp.date_of_joining ? String(emp.date_of_joining).slice(0, 10) : '');
+                if (!loggedDatesMap[matchedKey]) loggedDatesMap[matchedKey] = new Set();
+
+                holidayDates.forEach(hDate => {
+                    if (hDate > todayIso) return;
+                    if (empDoj && hDate < empDoj) return;
+                    if (loggedDatesMap[matchedKey].has(hDate)) return;
+
+                    loggedDatesMap[matchedKey].add(hDate);
+                    if (!attendanceMap[matchedKey]) {
+                        attendanceMap[matchedKey] = { present: 0, absent: 0, hasFriday: false, hasSaturday: false, hasSunday: false };
+                    }
+                    attendanceMap[matchedKey].present += 1;
+                });
+            });
+
             // Process Company Holidays for dates where no punch log overrides it
             const now = new Date();
             const currentYear = now.getFullYear();
@@ -1106,7 +1131,8 @@ const Payroll = () => {
                     : (present > 0 ? (autoPenaltyMap[matchedKey] || autoPenaltyMap[empIdLower] || 0) : 0);
 
                 const dailyRate = totalDays > 0 ? salary / totalDays : 0;
-                const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays - deductionDays - penaltyDays));
+                const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays));
+                const deductionPenaltyAmount = Math.round(dailyRate * (deductionDays + penaltyDays));
                 const hasAttendanceChanged = Boolean(
                     savedPayroll &&
                     savedPayroll.total_present !== null &&
@@ -1119,14 +1145,14 @@ const Payroll = () => {
                         ? Number(savedPayroll.prorated_salary)
                         : calculatedProrated;
 
-                const netSalary = Math.round(Math.max(0, proratedSalary - breakageDeduction - medicalDeduction - rtoDeduction + seasonalBonus + referralBonus - advDeduction + wayOff));
+                const netSalary = Math.round(Math.max(0, proratedSalary - deductionPenaltyAmount - breakageDeduction - medicalDeduction - rtoDeduction + seasonalBonus + referralBonus - advDeduction + wayOff));
 
                 return [
                     empId,                     // 0: Emp ID
                     name,                      // 1: Name
                     salary,                    // 2: Basic salary
                     totalDays,                 // 3: Total days
-                    Math.max(0, present - deductionDays - penaltyDays), // 4: Attendance (reflects deduction & penalty)
+                    present,                   // 4: Attendance
                     extraDays,                 // 5: Extra Days
                     proratedSalary,            // 6: Basic salary 
                     advDeduction,              // 7: Monthly Advance
@@ -1195,7 +1221,8 @@ const Payroll = () => {
                     const deductionDays = isPaidRecord ? (Number(savedPayroll?.deduction_days) || 0) : 0;
 
                     const dailyRate = totalDays > 0 ? salary / totalDays : 0;
-                    const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays - deductionDays - penaltyDays));
+                    const calculatedProrated = Math.round(dailyRate * Math.max(0, present + extraDays));
+                    const deductionPenaltyAmount = Math.round(dailyRate * (deductionDays + penaltyDays));
                     const hasAttendanceChanged = Boolean(
                         savedPayroll &&
                         savedPayroll.total_present !== null &&
@@ -1206,14 +1233,14 @@ const Payroll = () => {
                     const proratedSalary = (!isPaidRecord && hasAttendanceChanged)
                         ? calculatedProrated
                         : ((savedProrated !== null && savedProrated !== undefined && savedPayroll) ? savedProrated : calculatedProrated);
-                    const unmatchedNetSalary = Math.round(Math.max(0, proratedSalary - breakageDeduction - medicalDeduction - rtoDeduction + seasonalBonus + referralBonus - advDeduction + wayOff));
+                    const unmatchedNetSalary = Math.round(Math.max(0, proratedSalary - deductionPenaltyAmount - breakageDeduction - medicalDeduction - rtoDeduction + seasonalBonus + referralBonus - advDeduction + wayOff));
 
                     return [
                         emp.id,                    // 0: Emp ID
                         emp.name,                  // 1: Name
                         salary,                    // 2: Basic salary
                         totalDays,                 // 3: Total days
-                        Math.max(0, present - deductionDays - penaltyDays), // 4: Attendance (reflects deduction & penalty)
+                        present,                   // 4: Attendance
                         extraDays,                 // 5: Extra Days
                         proratedSalary,            // 6: Basic salary
                         advDeduction,              // 7: Monthly Advance
@@ -1321,17 +1348,14 @@ const Payroll = () => {
                 const deductionDays = Number(newRow[27]) || 0;
                 const origPresent = Number(newRow[18]) || attendance;
 
-                // If Salary (colIndex 2), Extra Days (colIndex 5), Total Days (colIndex 3), Attendance (colIndex 4), or Penalty (colIndex 26) was edited, recompute Attendance & Prorated Salary (colIndex 6)
+                // If Salary (colIndex 2), Extra Days (colIndex 5), Total Days (colIndex 3), Attendance (colIndex 4), or Penalty (colIndex 26) was edited, recompute Basic Salary (colIndex 6)
+                const dailyRate = totalDays > 0 ? baseSalary / totalDays : 0;
                 if (colIndex === 2 || colIndex === 5 || colIndex === 3 || colIndex === 4 || colIndex === 26) {
-                    if (colIndex === 26) {
-                        newRow[4] = Math.max(0, origPresent - deductionDays - penaltyDays);
-                    }
-                    const effectivePresent = colIndex === 26 ? origPresent : attendance;
-                    const dailyRate = totalDays > 0 ? baseSalary / totalDays : 0;
-                    newRow[6] = Math.round(dailyRate * Math.max(0, effectivePresent + extraDays - deductionDays - penaltyDays));
+                    newRow[6] = Math.round(dailyRate * Math.max(0, attendance + extraDays));
                 }
 
                 const prorated = Number(newRow[6]) || 0;
+                const deductionPenaltyAmount = Math.round(dailyRate * (deductionDays + penaltyDays));
                 const monthlyAdv = Number(newRow[7]) || 0;
                 const breakages = Number(newRow[9]) || 0;
                 const medical = Number(newRow[10]) || 0;
@@ -1340,8 +1364,8 @@ const Payroll = () => {
                 const referral = Number(newRow[13]) || 0;
                 const wayOff = Number(newRow[14]) || 0;
 
-                // Recalculate Final Salary (colIndex 15) using exact existing calculation formula
-                const finalSalary = Math.max(0, Math.round(prorated - breakages - medical - rto + seasonal + referral - monthlyAdv + wayOff));
+                // Recalculate Final Salary (colIndex 15) subtracting deduction & penalty amount
+                const finalSalary = Math.max(0, Math.round(prorated - deductionPenaltyAmount - breakages - medical - rto + seasonal + referral - monthlyAdv + wayOff));
                 newRow[15] = finalSalary;
 
                 return newRow;
