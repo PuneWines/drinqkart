@@ -546,6 +546,21 @@ const Payroll = () => {
                 return new Date(dateStr).getDay();
             };
 
+            const parseMins = (t) => {
+                if (!t || t === '-') return null;
+                const s = String(t).trim();
+                const ampm = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)/i);
+                if (ampm) {
+                    let h = parseInt(ampm[1], 10);
+                    const m = parseInt(ampm[2], 10);
+                    const mer = ampm[3].toUpperCase();
+                    if (mer === 'PM' && h < 12) h += 12;
+                    if (mer === 'AM' && h === 12) h = 0;
+                    return h * 60 + m;
+                }
+                const m = s.match(/(\d{1,2}):(\d{2})/);
+                return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
+            };
             const attendanceMap = {};
             const autoPenaltyMap = {};
             // Compute automatic weekend (Fri/Sat/Sun) uninformed absence + late-minute penalty per employee
@@ -556,7 +571,17 @@ const Payroll = () => {
                     const eName = (l.employee_name || '').toString().trim().toLowerCase();
                     const d = (l.attendance_date || l.log_date || l.date || '').toString().slice(0, 10);
                     if (d) {
-                        const rawT = l.punch_time || l.in_time || l.first_in || l.check_in || l.time || '';
+                        let rawT = l.punch_time || l.in_time || l.first_in || l.check_in || l.time || '';
+                        if (!rawT && l.punch_log && l.punch_log !== '-') {
+                            const validPunches = String(l.punch_log)
+                                .split(/\s*\|\s*/)
+                                .map(p => p.trim())
+                                .filter(p => p && isValidPunchAfter6AM(p));
+                            if (validPunches.length > 0) {
+                                validPunches.sort((a, b) => (parseMins(a) ?? 9999) - (parseMins(b) ?? 9999));
+                                rawT = validPunches[0];
+                            }
+                        }
                         const t = (rawT && isValidPunchAfter6AM(rawT)) ? rawT : '';
                         const dbLate = Number(l.late_minute ?? l.late_minutes ?? 0);
                         const st = String(l.status || '').trim().toUpperCase();
@@ -565,7 +590,9 @@ const Payroll = () => {
                             [eId, eName].filter(Boolean).forEach(key => {
                                 if (!logsByEmpDate.has(key)) logsByEmpDate.set(key, new Map());
                                 const cur = logsByEmpDate.get(key).get(d);
-                                if (!cur || (t && t < cur.punch)) {
+                                const tMins = t ? parseMins(t) : null;
+                                const curMins = cur?.punch ? parseMins(cur.punch) : null;
+                                if (!cur || (tMins !== null && (curMins === null || tMins < curMins))) {
                                     logsByEmpDate.get(key).set(d, { punch: t || '10:00', lateMins: dbLate });
                                 }
                             });
@@ -594,10 +621,6 @@ const Payroll = () => {
                 );
                 const daysInMonth = new Date(selectedYear, selectedMonth, 0).getDate();
                 const todayStr = new Date().toISOString().slice(0, 10);
-                const parseMins = (t) => {
-                    const m = String(t || '').match(/(\d{1,2}):(\d{2})/);
-                    return m ? parseInt(m[1], 10) * 60 + parseInt(m[2], 10) : null;
-                };
                 (dbEmployees || []).forEach(emp => {
                     const k = (emp.employee_id || '').toString().trim().toLowerCase();
                     const n = (emp.name_as_per_aadhar || '').toString().trim().toLowerCase();
@@ -612,21 +635,18 @@ const Payroll = () => {
                         const dStr = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
                         if (dStr > todayStr) break;
                         const roster = rosterByEmpDate.get(`${k}|${dStr}`);
+                        const fallbackRoster = rosterByEmpDate.get(k);
                         const rosterStatus = String(roster?.status || roster?.shift || '').toLowerCase();
                         const isOff = rosterStatus.includes('week') || rosterStatus.includes('off');
                         const logEntry = empLogs.get(dStr);
-                        if (logEntry) {
-                            const dbLate = Number(logEntry.lateMins || 0);
-                            if (dbLate > 10) {
-                                totalLateMins += dbLate - 10;
-                            } else {
-                                const pMins = parseMins(logEntry.punch);
-                                const rMins = parseMins(roster?.start_time || roster?.in_time || '10:00');
-                                if (pMins !== null && rMins !== null && pMins > rMins + 10) {
-                                    totalLateMins += pMins - (rMins + 10);
-                                }
+                        if (logEntry && !isOff) {
+                            const pMins = parseMins(logEntry.punch);
+                            const schedRaw = roster?.start_time || roster?.in_time || fallbackRoster?.start_time || fallbackRoster?.in_time || '10:00';
+                            const rMins = parseMins(schedRaw);
+                            if (pMins !== null && rMins !== null && pMins > rMins + 10) {
+                                totalLateMins += pMins - (rMins + 10);
                             }
-                        } else if ([5, 6, 0].includes(dt.getDay()) && !isOff && !holidayDates.has(dStr)) {
+                        } else if (!logEntry && [5, 6, 0].includes(dt.getDay()) && !isOff && !holidayDates.has(dStr)) {
                             const hasLeave = empLeaves.some(lv => dStr >= String(lv.from_date).slice(0, 10) && dStr <= String(lv.to_date).slice(0, 10));
                             if (!hasLeave) weekendPenalty += 4;
                         }

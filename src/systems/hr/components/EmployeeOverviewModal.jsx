@@ -738,9 +738,11 @@ export default function EmployeeOverviewModal({
     const holidayName = hEntry ? hEntry.holiday_name : null;
 
     const rEntry = rosterLogs.find(r => r.date === dateStr);
+    const fallbackRoster = rosterLogs.find(r => r.start_time);
     const hasRoster = !!(rEntry && rEntry.shift_type);
     const shiftName = isHoliday ? (holidayName || 'Holiday') : hasRoster ? rEntry.shift_type : 'Roster Not Available';
-    const scheduledStartStr = hasRoster && rEntry.start_time ? rEntry.start_time.substring(0, 5) : '10:00';
+    const rawSchedStart = (rEntry && rEntry.start_time) || (fallbackRoster && fallbackRoster.start_time) || '10:00';
+    const scheduledStartStr = String(rawSchedStart).substring(0, 5);
     const scheduledEndStr = hasRoster && rEntry.end_time ? rEntry.end_time.substring(0, 5) : '19:30';
 
     const att = attendanceLogs.find(a => {
@@ -859,8 +861,25 @@ export default function EmployeeOverviewModal({
     );
 
     let status = att.status;
-    const lateMinsVal = Number(att.late_minutes ?? att.late_minute ?? 0);
-    const isLate = Boolean((lateMinsVal > 0) || status === 'Late');
+    const parseTimeToMins = (tStr) => {
+      if (!tStr || tStr === '-') return null;
+      const s = String(tStr).trim();
+      const ampm = s.match(/(\d{1,2}):(\d{2})(?::\d{2})?\s*(AM|PM)/i);
+      if (ampm) {
+        let h = parseInt(ampm[1], 10);
+        const m = parseInt(ampm[2], 10);
+        const mer = ampm[3].toUpperCase();
+        if (mer === 'PM' && h < 12) h += 12;
+        if (mer === 'AM' && h === 12) h = 0;
+        return h * 60 + m;
+      }
+      const hm = s.match(/(\d{1,2}):(\d{2})/);
+      return hm ? parseInt(hm[1], 10) * 60 + parseInt(hm[2], 10) : null;
+    };
+    const inMins = (inTime && !isSingleMidnightPunch) ? parseTimeToMins(inTime) : null;
+    const schedMins = parseTimeToMins(scheduledStartStr);
+    const lateMinsVal = (inMins !== null && schedMins !== null) ? Math.max(0, inMins - schedMins) : 0;
+    const isLate = Boolean(lateMinsVal > 0);
 
     const statusLower = String(status || '').toLowerCase().trim();
     const isExplicitWeeklyOff = statusLower === 'weekly off' || statusLower === 'wo' || statusLower === 'weeklyoff' || isRosterWeeklyOff;
@@ -1490,7 +1509,7 @@ export default function EmployeeOverviewModal({
                               <td className="py-2.5 px-3 text-slate-600">
                                 {isWeekendAbs
                                   ? `Absent on ${dy} without approved leave or Weekly Off`
-                                  : `In: ${r.inTime || '-'} (Scheduled: ${r.scheduled || '-'}) • Running: ${runningLate} min`}
+                                  : `In: ${r.inTimeFormatted || r.inTime || '-'} (Scheduled: ${r.scheduledStartStr || r.scheduled || '-'}) • Running: ${runningLate} min`}
                               </td>
                             </tr>
                           );
