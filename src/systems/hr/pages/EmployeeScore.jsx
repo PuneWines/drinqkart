@@ -128,7 +128,7 @@ const EmployeeScore = () => {
     }
     const pct = parseFloat(percentage);
     if (!selectedShop || !selectedEmpId || isNaN(pct) || pct < 0 || pct > 100) {
-      toast.error('Please select Shop, Employee, and enter a valid Percentage (0–100).');
+      toast.error('Please select Shop, Employee, and enter a valid Score Down (0–100).');
       return;
     }
 
@@ -143,7 +143,7 @@ const EmployeeScore = () => {
           employee_id: selectedEmpId.trim(),
           employee_name: matchedEmp?.name_as_per_aadhar || selectedEmpId.trim(),
           shop_name: selectedShop,
-          percentage: pct,
+          score_down: pct,
           remark: remark.trim() || null,
           created_by: authUser?.user_name || authUser?.name || myEmpId || 'system',
         },
@@ -239,9 +239,9 @@ const EmployeeScore = () => {
             </div>
 
             <div>
-              <label className="block text-[10px] font-bold uppercase tracking-wider text-slate-500 mb-1">
+              <label className="block text-[10px] font-bold uppercase tracking-wider text-red-600 mb-1">
                 <Percent className="w-3 h-3 inline mr-1" />
-                Percentage *
+                Score Down *
               </label>
               <input
                 type="number"
@@ -250,8 +250,8 @@ const EmployeeScore = () => {
                 max="100"
                 value={percentage}
                 onChange={(e) => setPercentage(e.target.value)}
-                placeholder="e.g. 85.5"
-                className="w-full px-3 py-2 text-xs border border-slate-300 rounded-lg bg-white"
+                placeholder="e.g. 5.5"
+                className="w-full px-3 py-2 text-xs border border-red-300 rounded-lg bg-red-50 text-red-700 font-semibold placeholder:text-red-300 focus:outline-none focus:border-red-500"
                 required
               />
             </div>
@@ -292,7 +292,7 @@ const EmployeeScore = () => {
                 <th className="py-2.5 px-3">Date</th>
                 <th className="py-2.5 px-3">Employee</th>
                 <th className="py-2.5 px-3">Shop</th>
-                <th className="py-2.5 px-3">Score (%)</th>
+                <th className="py-2.5 px-3">Score Down</th>
                 <th className="py-2.5 px-3">Remark</th>
                 <th className="py-2.5 px-3">Submitted By</th>
               </tr>
@@ -314,7 +314,7 @@ const EmployeeScore = () => {
                       [{s.employee_id}] {s.employee_name || s.employee_id}
                     </td>
                     <td className="py-2.5 px-3 text-slate-600">{s.shop_name}</td>
-                    <td className="py-2.5 px-3 font-bold text-indigo-600">{s.percentage}%</td>
+                    <td className="py-2.5 px-3 font-bold text-red-600">-{s.score_down ?? s.percentage}%</td>
                     <td className="py-2.5 px-3 text-slate-600">{s.remark || '—'}</td>
                     <td className="py-2.5 px-3 text-slate-500">{s.created_by || '—'}</td>
                   </tr>

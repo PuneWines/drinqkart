@@ -2,6 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { X, ChevronLeft, ChevronRight, Loader2, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { isLeavePayable } from '../utils/leavePayable';
+import { filterValidPunchesAfter6AM, isValidPunchAfter6AM } from '../utils/punchFilter';
 
 const parseDateTimeHelper = (str, dateStr = '') => {
   if (!str || str === '-') return null;
@@ -148,7 +149,8 @@ export default function EmployeeOverviewModal({
   onClose,
   employee,
   initialMonth = new Date(),
-  initialTab = 'timecard'
+  initialTab = 'timecard',
+  inline = false
 }) {
   const [modalMonth, setModalMonth] = useState(initialMonth);
   const [activeTab, setActiveTab] = useState(initialTab);
@@ -279,13 +281,23 @@ export default function EmployeeOverviewModal({
     if (isOpen && employee) {
       fetchEmployeeDetails();
     }
-  }, [isOpen, employee]);
+  }, [isOpen, employee?.employee_id, employee?.id]);
+
+  const lastFetchedAttKeyRef = React.useRef('');
 
   useEffect(() => {
     if (isOpen && employee) {
-      fetchAttendanceData();
+      const empKey = String(employee?.employee_id || employee?.id || '');
+      const monthKey = `${modalMonth.getFullYear()}-${modalMonth.getMonth()}`;
+      const fullKey = `${empKey}|${monthKey}`;
+      if (lastFetchedAttKeyRef.current !== fullKey) {
+        lastFetchedAttKeyRef.current = fullKey;
+        fetchAttendanceData();
+      }
+    } else if (!isOpen) {
+      lastFetchedAttKeyRef.current = '';
     }
-  }, [isOpen, employee, modalMonth]);
+  }, [isOpen, employee?.employee_id, employee?.id, modalMonth]);
 
   useEffect(() => {
     if (isOpen && employee && activeTab === 'learning') {
@@ -294,7 +306,7 @@ export default function EmployeeOverviewModal({
     if (isOpen && employee && activeTab === 'payslip') {
       fetchPayrollData();
     }
-  }, [isOpen, employee, activeTab]);
+  }, [isOpen, employee?.employee_id, employee?.id, activeTab]);
 
   const fetchAttendanceData = async () => {
     if (!employee) return;
@@ -739,18 +751,23 @@ export default function EmployeeOverviewModal({
 
     let inTime = att.in_time || att.check_in || att.clock_in || att.in_time_ist;
     let outTime = att.out_time || att.check_out || att.clock_out || att.out_time_ist;
+    if (inTime && !isValidPunchAfter6AM(inTime)) inTime = null;
+    if (outTime && !isValidPunchAfter6AM(outTime)) outTime = null;
 
-    // If punch_log has actual logs, use exact first and last punch from punch_log
+    // If punch_log has actual logs, use exact first and last valid punch (>= 6:00 AM IST)
     if (att.punch_log && att.punch_log !== '-') {
-      const rawList = att.punch_log
-        .split(/\s*\|\s*/)
-        .filter(Boolean)
-        .map(p => p.trim());
+      const rawList = filterValidPunchesAfter6AM(
+        att.punch_log
+          .split(/\s*\|\s*/)
+          .filter(Boolean)
+          .map(p => p.trim())
+      );
       if (rawList.length > 0) {
         inTime = rawList[0];
-        if (rawList.length > 1) {
-          outTime = rawList[rawList.length - 1];
-        }
+        outTime = rawList.length > 1 ? rawList[rawList.length - 1] : null;
+      } else {
+        inTime = null;
+        outTime = null;
       }
     } else if (att.manual_punches && (att.manual_punches.is_manual || att.manual_punches.manual_override)) {
       const mPunches = att.manual_punches.manual || att.manual_punches;
@@ -791,12 +808,16 @@ export default function EmployeeOverviewModal({
     let computedLunchStr = att.standard_lunch || att.lunch_time || att.lunch_duration || att.lunch_hours || att.lunch || '-';
     let rawPunchList = [];
     if (att.punch_log && att.punch_log !== '-') {
-      rawPunchList = att.punch_log.split(/\s*\|\s*/).filter(Boolean).map(p => p.trim());
+      rawPunchList = filterValidPunchesAfter6AM(
+        att.punch_log.split(/\s*\|\s*/).filter(Boolean).map(p => p.trim())
+      );
     } else if (att.manual_punches && (att.manual_punches.is_manual || att.manual_punches.manual_override)) {
       const mPunches = att.manual_punches.manual || att.manual_punches;
-      rawPunchList = Object.entries(mPunches)
-        .filter(([k, v]) => v && typeof v === 'string' && k !== 'is_manual' && k !== 'manual_override' && k !== 'absent')
-        .map(([k, v]) => v.trim());
+      rawPunchList = filterValidPunchesAfter6AM(
+        Object.entries(mPunches)
+          .filter(([k, v]) => v && typeof v === 'string' && k !== 'is_manual' && k !== 'manual_override' && k !== 'absent')
+          .map(([k, v]) => v.trim())
+      );
     }
 
     if (!computedLunchStr || computedLunchStr === '-' || computedLunchStr === '00:00:00') {
@@ -990,26 +1011,32 @@ export default function EmployeeOverviewModal({
     const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
     return (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
   }).length * 4;
-  const totalPayableDays = Math.max(0, totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave);
+  const totalPayableDays = Math.max(0, totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave - lateDeductionDays);
 
   return (
     <div
-      className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4"
-      onClick={onClose}
+      className={inline ? 'w-full' : 'fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-50 p-4'}
+      onClick={inline ? undefined : onClose}
     >
       <div
-        className="bg-white max-w-5xl w-full rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150"
-        onClick={(e) => e.stopPropagation()}
+        className={
+          inline
+            ? 'bg-white w-full rounded-2xl shadow-sm border border-slate-200 flex flex-col overflow-hidden'
+            : 'bg-white max-w-5xl w-full rounded-2xl shadow-2xl border border-slate-200 flex flex-col max-h-[92vh] overflow-hidden animate-in fade-in zoom-in-95 duration-150'
+        }
+        onClick={inline ? undefined : (e) => e.stopPropagation()}
       >
         {/* Header & Banner */}
-        <div className="bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-5 pr-14 relative">
-          <button
-            onClick={onClose}
-            className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all border border-white/10 shadow-sm active:scale-95 cursor-pointer"
-            title="Close modal"
-          >
-            <X size={18} />
-          </button>
+        <div className={`bg-gradient-to-r from-slate-900 via-indigo-950 to-slate-900 text-white p-5 ${inline ? '' : 'pr-14'} relative`}>
+          {!inline && (
+            <button
+              onClick={onClose}
+              className="absolute top-4 right-4 z-20 w-9 h-9 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center transition-all border border-white/10 shadow-sm active:scale-95 cursor-pointer"
+              title="Close modal"
+            >
+              <X size={18} />
+            </button>
+          )}
 
           <div className="flex flex-wrap items-center justify-between gap-4">
             <div className="flex items-center gap-4">
@@ -1370,7 +1397,7 @@ export default function EmployeeOverviewModal({
                     <tr>
                       <th className="py-2.5 px-3">Date</th>
                       <th className="py-2.5 px-3">Shop</th>
-                      <th className="py-2.5 px-3">Score (%)</th>
+                      <th className="py-2.5 px-3">Score Down</th>
                       <th className="py-2.5 px-3">Remark</th>
                     </tr>
                   </thead>
@@ -1386,7 +1413,7 @@ export default function EmployeeOverviewModal({
                         <tr key={s.id} className="hover:bg-slate-50">
                           <td className="py-2.5 px-3 font-mono text-slate-700">{s.created_at ? s.created_at.slice(0, 10) : '-'}</td>
                           <td className="py-2.5 px-3 text-slate-700">{s.shop_name}</td>
-                          <td className="py-2.5 px-3 font-bold text-indigo-600">{s.percentage}%</td>
+                          <td className="py-2.5 px-3 font-bold text-red-600">-{s.score_down ?? s.percentage}%</td>
                           <td className="py-2.5 px-3 text-slate-600">{s.remark || '—'}</td>
                         </tr>
                       ))
@@ -1397,9 +1424,19 @@ export default function EmployeeOverviewModal({
             </div>
           ) : activeTab === 'deduction' ? (
             <div className="p-6 space-y-4">
-              <div>
-                <h3 className="text-base font-black text-slate-800">Monthly Deductions Breakdown</h3>
-                <p className="text-xs text-slate-500">Late-minute penalties and weekend uninformed absences</p>
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-base font-black text-slate-800">Monthly Deductions Breakdown</h3>
+                  <p className="text-xs text-slate-500">Late-minute penalties (0.5 day per 240 min) and weekend uninformed absences</p>
+                </div>
+                <div className="flex items-center gap-2 text-xs">
+                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">
+                    Total Late: {totalLateAfterGrace} min
+                  </span>
+                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold">
+                    Late Deduction: {lateDeductionDays} Days
+                  </span>
+                </div>
               </div>
               <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
                 <table className="w-full text-xs text-left border-collapse">
@@ -1412,34 +1449,53 @@ export default function EmployeeOverviewModal({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
-                    {(dayRows || [])
-                      .filter((r) => {
-                        const st = String(r.status || '').trim().toUpperCase();
-                        const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
-                        return (r.lateMins || 0) > 10 || ((st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy));
-                      })
-                      .map((r, idx) => {
-                        const st = String(r.status || '').trim().toUpperCase();
-                        const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
-                        const isWeekendAbs = (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
-                        const lateAfterGrace = Math.max(0, (r.lateMins || 0) - 10);
-                        return (
-                          <tr key={`att-${idx}`} className="hover:bg-slate-50">
-                            <td className="py-2.5 px-3 font-mono text-slate-700">{r.dateStr || r.displayDate || r.date || r.dateLabel || '-'}</td>
-                            <td className="py-2.5 px-3 font-semibold text-slate-800">
-                              {isWeekendAbs ? 'Weekend Uninformed Absence' : 'Late Arrival (>10m grace)'}
-                            </td>
-                            <td className="py-2.5 px-3 font-bold text-rose-600">
-                              {isWeekendAbs ? '4 Days' : `${lateAfterGrace} min`}
-                            </td>
-                            <td className="py-2.5 px-3 text-slate-600">
-                              {isWeekendAbs
-                                ? `Absent on ${dy} without approved leave or Weekly Off`
-                                : `In: ${r.inTime || '-'} (Scheduled: ${r.scheduled || '-'})`}
-                            </td>
-                          </tr>
-                        );
-                      })}
+                    {(() => {
+                      let runningLate = 0;
+                      return (dayRows || [])
+                        .filter((r) => {
+                          const st = String(r.status || '').trim().toUpperCase();
+                          const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
+                          return (r.lateMins || 0) > 10 || ((st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy));
+                        })
+                        .map((r, idx) => {
+                          const st = String(r.status || '').trim().toUpperCase();
+                          const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
+                          const isWeekendAbs = (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
+                          const lateAfterGrace = Math.max(0, (r.lateMins || 0) - 10);
+                          let slabsCrossed = 0;
+                          if (!isWeekendAbs && lateAfterGrace > 0) {
+                            const prevSlabs = Math.floor(runningLate / 240);
+                            runningLate += lateAfterGrace;
+                            const newSlabs = Math.floor(runningLate / 240);
+                            slabsCrossed = newSlabs - prevSlabs;
+                          }
+                          return (
+                            <tr key={`att-${idx}`} className={slabsCrossed > 0 ? 'bg-rose-50/40 hover:bg-rose-50/70' : 'hover:bg-slate-50'}>
+                              <td className="py-2.5 px-3 font-mono text-slate-700">{r.dateStr || r.displayDate || r.date || r.dateLabel || '-'}</td>
+                              <td className="py-2.5 px-3 font-semibold text-slate-800">
+                                {isWeekendAbs ? 'Weekend Uninformed Absence' : 'Late Arrival (>10m grace)'}
+                              </td>
+                              <td className="py-2.5 px-3 font-bold text-rose-600">
+                                {isWeekendAbs ? '4 Days' : (
+                                  <div className="flex flex-wrap items-center gap-1.5">
+                                    <span>{lateAfterGrace} min</span>
+                                    {slabsCrossed > 0 && (
+                                      <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-extrabold">
+                                        +{slabsCrossed * 0.5}d (240m: {runningLate}m)
+                                      </span>
+                                    )}
+                                  </div>
+                                )}
+                              </td>
+                              <td className="py-2.5 px-3 text-slate-600">
+                                {isWeekendAbs
+                                  ? `Absent on ${dy} without approved leave or Weekly Off`
+                                  : `In: ${r.inTime || '-'} (Scheduled: ${r.scheduled || '-'}) • Running: ${runningLate} min`}
+                              </td>
+                            </tr>
+                          );
+                        });
+                    })()}
                   </tbody>
                 </table>
               </div>

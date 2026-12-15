@@ -10,6 +10,7 @@ import { supabase } from '../lib/supabase';
 import { useAuth } from '../../../context/AuthContext';
 import { getPagePermission } from '../../../utils/permissionUtils';
 import { isLeavePayable } from '../utils/leavePayable';
+import { isValidPunchAfter6AM } from '../utils/punchFilter';
 
 const Payroll = () => {
     const { user: authUser } = useAuth();
@@ -555,14 +556,18 @@ const Payroll = () => {
                     const eName = (l.employee_name || '').toString().trim().toLowerCase();
                     const d = (l.attendance_date || l.log_date || l.date || '').toString().slice(0, 10);
                     if (d) {
-                        const t = l.punch_time || l.in_time || l.first_in || l.check_in || l.time || '';
+                        const rawT = l.punch_time || l.in_time || l.first_in || l.check_in || l.time || '';
+                        const t = (rawT && isValidPunchAfter6AM(rawT)) ? rawT : '';
+                        const dbLate = Number(l.late_minute ?? l.late_minutes ?? 0);
                         const st = String(l.status || '').trim().toUpperCase();
                         const isPresentOrOff = st === 'PRESENT' || st === 'P' || st === 'L' || st === 'LATE' || st === 'HD' || st === 'HALF DAY' || st === 'WO' || st.includes('WEEK') || st.includes('OFF');
                         if ((t || isPresentOrOff) && st !== 'A' && st !== 'ABSENT') {
                             [eId, eName].filter(Boolean).forEach(key => {
                                 if (!logsByEmpDate.has(key)) logsByEmpDate.set(key, new Map());
                                 const cur = logsByEmpDate.get(key).get(d);
-                                if (!cur || (t && t < cur)) logsByEmpDate.get(key).set(d, t || '10:00');
+                                if (!cur || (t && t < cur.punch)) {
+                                    logsByEmpDate.get(key).set(d, { punch: t || '10:00', lateMins: dbLate });
+                                }
                             });
                         }
                     }
@@ -609,12 +614,17 @@ const Payroll = () => {
                         const roster = rosterByEmpDate.get(`${k}|${dStr}`);
                         const rosterStatus = String(roster?.status || roster?.shift || '').toLowerCase();
                         const isOff = rosterStatus.includes('week') || rosterStatus.includes('off');
-                        const punch = empLogs.get(dStr);
-                        if (punch) {
-                            const pMins = parseMins(punch);
-                            const rMins = parseMins(roster?.start_time || roster?.in_time || '10:00');
-                            if (pMins !== null && rMins !== null && pMins > rMins + 10) {
-                                totalLateMins += pMins - (rMins + 10);
+                        const logEntry = empLogs.get(dStr);
+                        if (logEntry) {
+                            const dbLate = Number(logEntry.lateMins || 0);
+                            if (dbLate > 10) {
+                                totalLateMins += dbLate - 10;
+                            } else {
+                                const pMins = parseMins(logEntry.punch);
+                                const rMins = parseMins(roster?.start_time || roster?.in_time || '10:00');
+                                if (pMins !== null && rMins !== null && pMins > rMins + 10) {
+                                    totalLateMins += pMins - (rMins + 10);
+                                }
                             }
                         } else if ([5, 6, 0].includes(dt.getDay()) && !isOff && !holidayDates.has(dStr)) {
                             const hasLeave = empLeaves.some(lv => dStr >= String(lv.from_date).slice(0, 10) && dStr <= String(lv.to_date).slice(0, 10));

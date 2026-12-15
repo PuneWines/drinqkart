@@ -54,7 +54,7 @@ import { isUserSuperadmin } from './utils/permissionUtils';
 // Wraps a merged system's routes: requires a logged-in user and renders
 // the top navigation header and system sub-sidebar alongside content.
 const ConsoleRoute = ({ children, systemId }) => {
-  const { user } = useAuth();
+  const { user } = useAuth() || {};
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
   const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
   const location = useLocation();
@@ -114,7 +114,7 @@ const ConsoleRoute = ({ children, systemId }) => {
 };
 
 const AppLayout = () => {
-  const { user } = useAuth();
+  const { user } = useAuth() || {};
   const [isCartOpen, setIsCartOpen] = useState(false);
   const location = useLocation();
 

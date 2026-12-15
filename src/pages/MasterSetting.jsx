@@ -233,7 +233,7 @@ const AVAILABLE_SYSTEMS = [
   },
   {
     id: "stock-report",
-    name: "Stock / Report",
+    name: "IMS Liquor",
     sections: [
       {
         title: "STOCK BALANCE MANAGEMENT",
@@ -256,7 +256,7 @@ const AVAILABLE_SYSTEMS = [
           "Master Setting",
           "WhatsApp Broadcast",
           "Business overview",
-          "Stock / Report",
+          "IMS Liquor",
           "Sale Analytics",
         ],
       },
@@ -3851,7 +3851,7 @@ export default function MasterSetting() {
                         Business Overview Only
                       </option>
                       <option value="sale-analytics">Sale Analytics Only</option>
-                      <option value="stock-report">Stock / Report Only</option>
+                      <option value="stock-report">IMS Liquor Only</option>
                       <option value="all">Full Access (All Systems)</option>
                       <option value="">Custom Access (Configure Later)</option>
                     </select>

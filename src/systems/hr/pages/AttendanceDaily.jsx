@@ -7,6 +7,7 @@ import useShopStore from '../../purchase/store/useShopStore';
 import { useAuth } from '../../../context/AuthContext';
 import { getPagePermission, getUserAssignedShops, isUserSuperadmin } from '../../../utils/permissionUtils';
 import { isLeavePayable } from '../utils/leavePayable';
+import { isValidPunchAfter6AM } from '../utils/punchFilter';
 const ALL_DEVICES_OPTION = { name: 'ALL DEVICES', serial: 'ALL', apiName: 'ALL' };
 
 // Module-level shared formatter and helpers to eliminate allocation churn
@@ -1090,8 +1091,8 @@ const AttendanceDaily = () => {
         .map(p => map1130PMTo11PM(p));
     }
 
-    // Filter valid day punches (>= 9:00 AM) - logs between 12 AM to 9 AM are invalid
-    const validDayPunches = punchList.filter(p => !isBefore9AM(p));
+    // Filter valid day punches (>= 6:00 AM) - logs between 12 AM to 6 AM are invalid
+    const validDayPunches = punchList.filter(p => isValidPunchAfter6AM(p));
 
     // When punch between 12 AM and 9 AM is invalid, assign the first valid punch (>= 9 AM) as 1st Punch In
     if (validDayPunches.length > 0) {
@@ -2753,10 +2754,8 @@ const AttendanceDaily = () => {
     const isEmpInactive = (id, name) => {
       const cleanId = (id || '').toString().trim().toLowerCase();
       const numId = cleanId.replace(/^0+/, '');
-      const cleanName = (name || '').toString().trim().toLowerCase();
       if (cleanId && inactiveEmpIds.has(cleanId)) return true;
       if (numId && inactiveEmpIds.has(numId)) return true;
-      if (cleanName && inactiveEmpNames.has(cleanName)) return true;
       return false;
     };
 

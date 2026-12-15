@@ -8,8 +8,8 @@ const rootDir = path.resolve(__dirname, '..');
 const colorText = (text, colorCode) => `\x1b[${colorCode}m${text}\x1b[0m`;
 
 const processes = [
-  { name: 'Vite', color: '36', command: 'npx', args: ['vite'] },
-  { name: 'Server', color: '32', command: 'node', args: ['server/index.js'] },
+  { name: 'Vite', color: '36', command: process.execPath, args: [path.join(rootDir, 'node_modules', 'vite', 'bin', 'vite.js')] },
+  { name: 'Server', color: '32', command: process.execPath, args: [path.join(rootDir, 'server', 'index.js')] },
 ];
 
 console.log(colorText('Starting Vite + backend server...\n', '1;35'));
@@ -17,7 +17,6 @@ console.log(colorText('Starting Vite + backend server...\n', '1;35'));
 const running = processes.map((proc) => {
   const p = spawn(proc.command, proc.args, {
     cwd: rootDir,
-    shell: true,
     stdio: ['ignore', 'pipe', 'pipe'],
   });
 

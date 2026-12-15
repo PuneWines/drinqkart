@@ -3,6 +3,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import supabase from '../systems/checklist/SupabaseClient';
 import { systems } from '../layout/systemsConfig';
 import AddTutorialVideoModal from '../components/AddTutorialVideoModal';
+import EmployeeOverviewModal from '../systems/hr/components/EmployeeOverviewModal';
 import { showConfirm } from '../context/DialogContext';
 import {
   User, Mail, Phone, Shield, Store, Calendar, Clock,
@@ -104,6 +105,16 @@ const formatList = (raw) => {
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
+  const overviewInitialMonth = useMemo(() => new Date(), []);
+  const overviewEmployee = useMemo(() => ({
+    id: profile?.employeeId || profile?.employee_id || profile?.id,
+    employee_id: profile?.employeeId || profile?.employee_id || profile?.id,
+    name: profile?.userName || profile?.user_name || profile?.username || 'Employee',
+    user_name: profile?.userName || profile?.user_name || profile?.username,
+    store_name: profile?.shopName || profile?.shop_name || profile?.assigned_shop || '',
+    designation: profile?.role || 'User',
+    avatar: profile?.profile_image || profile?.avatar_url,
+  }), [profile?.employeeId, profile?.employee_id, profile?.id, profile?.userName, profile?.user_name, profile?.username, profile?.shopName, profile?.shop_name, profile?.assigned_shop, profile?.role, profile?.profile_image, profile?.avatar_url]);
   const [permissions, setPermissions] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [attendanceLogs, setAttendanceLogs] = useState([]);
@@ -1356,7 +1367,18 @@ export default function ProfilePage() {
             )}
           </div>
 
-          {/* 5. Attendance Health */}
+          {/* 5. Employee Overview (Inline) */}
+          {(profile?.employeeId || profile?.employee_id || profile?.id) && (
+            <EmployeeOverviewModal
+              isOpen={true}
+              inline={true}
+              employee={overviewEmployee}
+              initialMonth={overviewInitialMonth}
+            />
+          )}
+
+          {/* 5. Attendance Health (replaced by EmployeeOverviewModal) */}
+          {false && (
           <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col gap-4">
             <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
               <div className="flex items-center gap-2.5">
@@ -1447,6 +1469,7 @@ export default function ProfilePage() {
               </div>
             )}
           </div>
+          )}
 
         </div>
       )}

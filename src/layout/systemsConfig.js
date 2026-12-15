@@ -196,7 +196,7 @@ export const systems = [
   },
   {
     id: 'stock-report',
-    label: 'Stock / Report',
+    label: 'IMS Liquor',
     base: '/systems/stock-report',
     icon: FileSpreadsheet,
     subtabs: [
@@ -385,7 +385,7 @@ export const getVisibleSystems = (user) => {
         labelsToCheck.push('Sale Analytics', 'Dashboard', 'Stock Balance', 'Sales Analytics', 'Stock Balance Dashboard');
       }
       if (systemId === 'stock-report' || systemId === 'stock_report' || systemId === 'stock-balance') {
-        labelsToCheck.push('Stock / Report', 'Stock Balance Sheet', 'Stock Balance', 'Stock Report', 'Sheet', 'Not Sold Stock', 'Req Stock Report', 'Valuation Report', 'Current Stock', 'BIO order dashboard');
+        labelsToCheck.push('IMS Liquor', 'Stock Balance Sheet', 'Stock Balance', 'Stock Report', 'Sheet', 'Not Sold Stock', 'Req Stock Report', 'Valuation Report', 'Current Stock', 'BIO order dashboard');
       }
       if (systemId === 'whatsapp') {
         labelsToCheck.push('WhatsApp Broadcast', 'whatsapp', 'Dashboard', 'Live Chats', 'Broadcast Campaign');
