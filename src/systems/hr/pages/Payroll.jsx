@@ -381,8 +381,8 @@ const Payroll = () => {
 
             const logsPromise = fetchAllPages(() =>
                 supabase
-                    .from('hr_management_attendance_logs')
-                    .select('employee_id, employee_name, status, attendance_date')
+                    .from('hr_attendance')
+                    .select('employee_id, status, attendance_date')
                     .gte('attendance_date', startDateStr)
                     .lte('attendance_date', endDateStr)
                     .order('attendance_date', { ascending: true })

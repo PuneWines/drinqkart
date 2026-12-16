@@ -229,14 +229,10 @@ const calculateWorkHours = (inTimeStr, outTimeStr, dateStr, lunchStr = '00:00:00
 
             while (hasMore) {
                 let query = supabase
-                    .from('hr_management_attendance_logs')
-                    .select('*')
+                    .from('hr_attendance')
+                    .select('id, employee_id, store_id, attendance_date, punch_log, manual_punches, working_hour, standard_lunch, late_minute, status, shop(shop_name, device_serial)')
                     .gte('attendance_date', startDateStr)
                     .lte('attendance_date', endDateStr);
-
-                if (selectedDevice.serial !== 'ALL') {
-                    query = query.eq('serial_number', selectedDevice.serial);
-                }
 
                 query = query
                     .order('attendance_date', { ascending: true })

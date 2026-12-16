@@ -1294,7 +1294,7 @@ const AttendanceDaily = () => {
 
       // Fetch existing logs for these dates to preserve manual_punches
       const { data: existingLogs } = await supabase
-        .from('hr_management_attendance_logs')
+        .from('hr_attendance')
         .select('*')
         .in('attendance_date', dates);
 
@@ -1389,7 +1389,7 @@ const AttendanceDaily = () => {
       });
 
       const { data, error } = await supabase
-        .from('hr_management_attendance_logs')
+        .from('hr_attendance')
         .upsert(rows, {
           onConflict: 'employee_id,attendance_date',
           ignoreDuplicates: false
@@ -1483,6 +1483,21 @@ const AttendanceDaily = () => {
       const startDateStr = getLocalDateString(startOfMonth);
       const endDateStr = getLocalDateString(endOfMonth);
 
+      // In Daily view, only fetch the single selectedDate instead of the entire month
+      if (viewMode === 'daily' && selectedDate) {
+        const { data: dayDataRaw, error: dayError } = await supabase
+          .from('hr_attendance')
+          .select('id, employee_id, store_id, attendance_date, punch_log, manual_punches, working_hour, standard_lunch, late_minute, status, shop(shop_name, device_serial)')
+          .eq('attendance_date', selectedDate)
+          .order('employee_id', { ascending: true });
+
+        if (dayError) throw dayError;
+        const normalized = (dayDataRaw || []).map(normalizeAttendanceRecord);
+        setAttendanceData(normalized);
+        setLoading(false);
+        return normalized;
+      }
+
       // Paginated fetch for month data to bypass server-side 1000 row limits
       let monthData = [];
       let page = 0;
@@ -1491,8 +1506,8 @@ const AttendanceDaily = () => {
 
       while (hasMore) {
         const { data, error } = await supabase
-          .from('hr_management_attendance_logs')
-          .select('*')
+          .from('hr_attendance')
+          .select('id, employee_id, store_id, attendance_date, punch_log, manual_punches, working_hour, standard_lunch, late_minute, status, shop(shop_name, device_serial)')
           .gte('attendance_date', startDateStr)
           .lte('attendance_date', endDateStr)
           .order('attendance_date', { ascending: true })
@@ -1515,10 +1530,10 @@ const AttendanceDaily = () => {
 
       // Fetch today's data
       const { data: todayDataRaw, error: todayError } = await supabase
-        .from('hr_management_attendance_logs')
-        .select('*')
+        .from('hr_attendance')
+        .select('id, employee_id, store_id, attendance_date, punch_log, manual_punches, working_hour, standard_lunch, late_minute, status, shop(shop_name, device_serial)')
         .eq('attendance_date', todayDate)
-        .order('employee_name', { ascending: true });
+        .order('employee_id', { ascending: true });
 
       if (todayError) throw todayError;
       const todayData = todayDataRaw || [];
@@ -2100,7 +2115,7 @@ const AttendanceDaily = () => {
       let result;
       if (existingRecord) {
         const { data, error } = await supabase
-          .from('hr_management_attendance_logs')
+          .from('hr_attendance')
           .update(updateData)
           .eq('employee_id', employeeId)
           .eq('attendance_date', date)
@@ -2119,14 +2134,9 @@ const AttendanceDaily = () => {
         const deviceId = matchedDevice ? matchedDevice.name : '-';
 
         const { data, error } = await supabase
-          .from('hr_management_attendance_logs')
+          .from('hr_attendance')
           .insert({
             employee_id: employeeId,
-            employee_name: employee?.employee_name || '',
-            designation: employee?.designation || '',
-            store_name: employee?.store_name || '',
-            serial_number: serialNo,
-            device_id: deviceId,
             attendance_date: date,
             status: newStatus,
             ...updateData
@@ -2986,9 +2996,18 @@ const AttendanceDaily = () => {
   }, [selectedDate, currentMonth, viewMode]);
 
   useEffect(() => {
+    const todayIST = getLocalDateString(new Date());
+    supabase.functions
+      .invoke('sync_hr_attendance', {
+        body: { fromDate: todayIST, toDate: todayIST, device: 'ALL' }
+      })
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     fetchAttendanceFromDB(currentMonth);
     // syncDeviceLogs is handled via background cron or manual refresh button
-  }, [currentMonth]);
+  }, [currentMonth, viewMode, selectedDate]);
 
   // Keep month synchronized if selected date belongs to a different month
   useEffect(() => {

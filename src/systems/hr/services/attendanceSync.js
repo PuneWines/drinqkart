@@ -194,7 +194,7 @@ export const syncDeviceLogsToSupabase = async (month, year, device) => {
       ? device.serial || device.name
       : "ALL";
 
-  const { data, error } = await supabase.functions.invoke("HR_SYSTEM_Sync_Daily_Attendance", {
+  const { data, error } = await supabase.functions.invoke("sync_hr_attendance", {
     body: {
       fromDate,
       toDate,
@@ -236,8 +236,8 @@ export const syncMonthlyAttendanceFromApi = async (month, year, device) => {
   const toDate = `${year}-${paddedMonth}-${endDay}`;
 
   const { data: dbLogs, error: dbError } = await supabase
-    .from("hr_management_attendance_logs")
-    .select("*")
+    .from("hr_attendance")
+    .select("*, shop(shop_name, device_serial)")
     .gte("attendance_date", fromDate)
     .lte("attendance_date", toDate);
 

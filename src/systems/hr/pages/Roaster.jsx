@@ -857,7 +857,7 @@ const Roster = () => {
 
             // Fetch attendance logs for the employee and month
             const { data: attData } = await supabase
-                .from('hr_management_attendance_logs')
+                .from('hr_attendance')
                 .select('*')
                 .gte('attendance_date', startDateStr)
                 .lte('attendance_date', endDateStr);

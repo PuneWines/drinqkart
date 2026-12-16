@@ -377,8 +377,8 @@ const MyAttendance = () => {
                 return `${String(h).padStart(2, '0')}:${m[2]}:00`;
             };
             const { data: dbRows, error: dbErr } = await supabase
-                .from('hr_management_attendance_logs')
-                .select('employee_id, attendance_date, punch_log, serial_number')
+                .from('hr_attendance')
+                .select('employee_id, attendance_date, punch_log, shop(device_serial)')
                 .gte('attendance_date', queryStart)
                 .lte('attendance_date', queryEnd);
             if (dbErr) throw dbErr;

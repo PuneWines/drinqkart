@@ -333,7 +333,7 @@ export default function EmployeeOverviewModal({
 
       // 1. Fetch attendance & holidays
       let logsQuery = supabase
-        .from('hr_management_attendance_logs')
+        .from('hr_attendance')
         .select('*')
         .gte('attendance_date', startDate)
         .lte('attendance_date', endDate)

@@ -197,7 +197,7 @@ export default function Dashboard() {
                     .from('users')
                     .select('*'),
                 supabase
-                    .from('hr_management_attendance_logs')
+                    .from('hr_attendance')
                     .select('*')
                     .eq('attendance_date', todayStrForQuery),
                 supabase

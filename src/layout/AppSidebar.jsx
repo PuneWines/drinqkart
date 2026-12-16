@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import { supabase } from '../systems/hr/lib/supabase';
 import { getVisibleSystems, getActiveSystem, systems } from './systemsConfig';
 import ShopFilter from './ShopFilter';
 import { motion } from 'framer-motion';
@@ -81,6 +82,27 @@ const getSubtabIcon = (label) => {
 const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, onExternalCollapse }) => {
   const { user, logout } = useAuth();
   const location = useLocation();
+
+  useEffect(() => {
+    if (!user || !location.pathname.startsWith('/systems/hr')) return;
+    const included = ['/systems/hr/dashboard', '/systems/hr/attendance', '/systems/hr/payroll'];
+    if (!included.some((p) => location.pathname.startsWith(p)) && location.pathname !== '/systems/hr') return;
+    if (window.__hrAutoSynced) return;
+    window.__hrAutoSynced = true;
+
+    const todayIST = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date());
+
+    supabase.functions
+      .invoke('sync_hr_attendance', {
+        body: { fromDate: todayIST, toDate: todayIST, device: 'ALL' },
+      })
+      .catch(() => {});
+  }, [user, location.pathname]);
   const [localCollapsed, setLocalCollapsed] = useState(false);
   const [expandedTabs, setExpandedTabs] = useState({});
 

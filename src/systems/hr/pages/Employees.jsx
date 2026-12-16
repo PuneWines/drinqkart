@@ -369,16 +369,21 @@ export default function EmployeeManagement() {
       // Fetch all 4 independent datasets in parallel instead of sequentially
       let empQuery = supabase
         .from('hr_management_employees')
-        .select('*')
+        .select('id, employee_id, name_as_per_aadhar, mobile_no, date_of_joining, joining_place, designation, joining_company_name, status')
         .order('created_at', { ascending: false });
 
       empQuery = scopeQueryToUserShops(empQuery, 'joining_company_name');
 
+      const sevenDaysAgo = new Date();
+      sevenDaysAgo.setDate(sevenDaysAgo.getDate() - 7);
+      const sevenDaysAgoStr = sevenDaysAgo.toISOString().split('T')[0];
+
       const [empRes, logsRes, shopRes, usersRes] = await Promise.all([
         empQuery,
         supabase
-          .from('hr_management_attendance_logs')
-          .select('*')
+          .from('hr_attendance')
+          .select('employee_id, store_id, attendance_date, shop(shop_name, device_serial)')
+          .gte('attendance_date', sevenDaysAgoStr)
           .order('attendance_date', { ascending: false }),
         supabase
           .from('shop')

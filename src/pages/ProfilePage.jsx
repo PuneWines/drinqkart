@@ -509,7 +509,7 @@ export default function ProfilePage() {
         }
       }
 
-      let attendanceQuery = supabase.from('hr_management_attendance_logs').select('*');
+      let attendanceQuery = supabase.from('hr_attendance').select('*');
       if (!isAdmin) {
         const filters = [];
         if (empIdStr && empIdStr !== 'N/A') {
@@ -596,7 +596,7 @@ export default function ProfilePage() {
 
       // Fallback: If no logs found in month filter for non-admin, fetch all recent logs for employee
       if (personalAttendance.length === 0 && !isAdmin) {
-        let fallbackQuery = supabase.from('hr_management_attendance_logs').select('*');
+        let fallbackQuery = supabase.from('hr_attendance').select('*');
         const filters = [];
         if (empIdStr && empIdStr !== 'N/A') {
           filters.push(`employee_id.eq.${empIdStr}`);

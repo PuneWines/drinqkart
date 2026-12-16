@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { Calendar, Check, X, Search, Plus, User, FileText, ClipboardList, Info, AlertTriangle, Filter } from 'lucide-react'
 import { supabase } from '../lib/supabase'
+import { getCached, invalidateCache } from '../utils/hrCache'
 import { useAuth } from '../../../context/AuthContext'
 import { getPagePermission } from '../../../utils/permissionUtils'
 
@@ -49,16 +50,19 @@ export default function LeaveManagement() {
     }
   }, [formData.from_date, formData.to_date])
 
-  const fetchLeaves = async () => {
+  const fetchLeaves = async (forceRefresh = false) => {
     try {
       setLoading(true)
-      const { data, error } = await supabase
-        .from('hr_management_leaves')
-        .select('*')
-        .order('created_at', { ascending: false })
-
-      if (error) throw error
-      setLeaves(data || [])
+      if (forceRefresh) invalidateCache('hr_leaves')
+      const data = await getCached('hr_leaves', async () => {
+        const { data: rows, error } = await supabase
+          .from('hr_management_leaves')
+          .select('*')
+          .order('created_at', { ascending: false })
+        if (error) throw error
+        return rows || []
+      })
+      setLeaves(data)
     } catch (error) {
       console.error('Error fetching leaves:', error)
     } finally {
@@ -66,15 +70,18 @@ export default function LeaveManagement() {
     }
   }
 
-  const fetchActiveEmployees = async () => {
+  const fetchActiveEmployees = async (forceRefresh = false) => {
     try {
-      const { data, error } = await supabase
-        .from('hr_management_employees')
-        .select('employee_id, name_as_per_aadhar, status')
-        .order('name_as_per_aadhar', { ascending: true })
-
-      if (error) throw error
-      setEmployees(data || [])
+      if (forceRefresh) invalidateCache('hr_employees_min')
+      const data = await getCached('hr_employees_min', async () => {
+        const { data: rows, error } = await supabase
+          .from('hr_management_employees')
+          .select('employee_id, name_as_per_aadhar, status')
+          .order('name_as_per_aadhar', { ascending: true })
+        if (error) throw error
+        return rows || []
+      })
+      setEmployees(data)
     } catch (error) {
       console.error('Error fetching employees:', error)
     }
