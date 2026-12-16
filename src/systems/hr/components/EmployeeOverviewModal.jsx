@@ -1000,7 +1000,7 @@ export default function EmployeeOverviewModal({
       outTimeFormatted: isBeforeJoining ? '-' : formatTimeIST(outTime),
       lunchStr: isBeforeJoining ? '-' : lunchStr,
       workHrsStr: isBeforeJoining ? '00:00:00' : workHrsStr,
-      lateMins: isBeforeJoining ? 0 : lateMins,
+      lateMins: isBeforeJoining ? 0 : Number(att?.late_minute ?? lateMins),
       status,
       isBeforeJoining,
       holidayName: holidayName || (isRosterHoliday ? rEntry?.shift_type : null) || 'Company Holiday',
@@ -1023,14 +1023,14 @@ export default function EmployeeOverviewModal({
   const totalWorkHrsInt = Math.floor(totalWorkHrsDec);
   const totalWorkMinsInt = Math.round((totalWorkHrsDec - totalWorkHrsInt) * 60);
   const totalWorkFormatted = `${totalWorkHrsInt}h ${totalWorkMinsInt}m`;
-  const totalLateAfterGrace = (dayRows || []).reduce((sum, r) => sum + Math.max(0, (r.lateMins || 0) - 10), 0);
+  const totalLateAfterGrace = (dayRows || []).reduce((sum, r) => sum + Number(r.lateMins || 0), 0);
   const lateDeductionDays = Math.floor(totalLateAfterGrace / 240) * 0.5;
   const weekendDeductionDays = (dayRows || []).filter((r) => {
     const st = String(r.status || '').trim().toUpperCase();
     const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
     return (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
   }).length * 4;
-  const totalPayableDays = Math.max(0, totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave - lateDeductionDays);
+  const totalPayableDays = Math.max(0, totalPresent + (totalHalfDay * 0.5) + totalUnpunchedHoliday + totalWeeklyOff + totalDayOff + totalPayableLeave);
 
   return (
     <div
@@ -1474,13 +1474,13 @@ export default function EmployeeOverviewModal({
                         .filter((r) => {
                           const st = String(r.status || '').trim().toUpperCase();
                           const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
-                          return (r.lateMins || 0) > 10 || ((st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy));
+                          return (r.lateMins || 0) > 0 || ((st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy));
                         })
                         .map((r, idx) => {
                           const st = String(r.status || '').trim().toUpperCase();
                           const dy = String(r.day || r.dayName || '').trim().slice(0, 3);
                           const isWeekendAbs = (st === 'A' || st === 'ABSENT') && ['Fri', 'Sat', 'Sun'].includes(dy);
-                          const lateAfterGrace = Math.max(0, (r.lateMins || 0) - 10);
+                          const lateAfterGrace = Number(r.lateMins || 0);
                           let slabsCrossed = 0;
                           if (!isWeekendAbs && lateAfterGrace > 0) {
                             const prevSlabs = Math.floor(runningLate / 240);

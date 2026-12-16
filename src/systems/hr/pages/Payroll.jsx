@@ -382,7 +382,7 @@ const Payroll = () => {
             const logsPromise = fetchAllPages(() =>
                 supabase
                     .from('hr_attendance')
-                    .select('employee_id, status, attendance_date')
+                    .select('employee_id, status, attendance_date, late_minute')
                     .gte('attendance_date', startDateStr)
                     .lte('attendance_date', endDateStr)
                     .order('attendance_date', { ascending: true })
@@ -640,12 +640,7 @@ const Payroll = () => {
                         const isOff = rosterStatus.includes('week') || rosterStatus.includes('off');
                         const logEntry = empLogs.get(dStr);
                         if (logEntry && !isOff) {
-                            const pMins = parseMins(logEntry.punch);
-                            const schedRaw = roster?.start_time || roster?.in_time || fallbackRoster?.start_time || fallbackRoster?.in_time || '10:00';
-                            const rMins = parseMins(schedRaw);
-                            if (pMins !== null && rMins !== null && pMins > rMins + 10) {
-                                totalLateMins += pMins - (rMins + 10);
-                            }
+                            totalLateMins += Number(logEntry.lateMins || 0);
                         } else if (!logEntry && [5, 6, 0].includes(dt.getDay()) && !isOff && !holidayDates.has(dStr)) {
                             const hasLeave = empLeaves.some(lv => dStr >= String(lv.from_date).slice(0, 10) && dStr <= String(lv.to_date).slice(0, 10));
                             if (!hasLeave) weekendPenalty += 4;
@@ -2022,8 +2017,9 @@ const Payroll = () => {
         if (!data || !data.rows) return [];
 
         let filtered = data.rows.filter(row => {
-            const matchesSearch = row.some(cell => cell && typeof cell !== 'object' && cell.toString().toLowerCase().includes(searchTerm.toLowerCase()));
             const shopVal = activeTab === 'history' ? (row[20] || '') : (row[24] || '');
+            const q = searchTerm.trim().toLowerCase();
+            const matchesSearch = !q || [row[0], row[1], shopVal].some(cell => cell && cell.toString().toLowerCase().includes(q));
             const shopValNorm = shopVal.toString().trim().toLowerCase();
             const selNorm = (selectedShop || '').trim().toLowerCase();
             // Rows may store the Shop Name or the Full Name; accept either for the selected shop
