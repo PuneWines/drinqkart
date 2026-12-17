@@ -182,7 +182,8 @@ export const systems = [
           { label: 'Shared History', to: '/systems/business-overview/document-manager/shared-history' },
           { label: 'Masters & Setup', to: '/systems/business-overview/document-manager/masters' }
         ]
-      }
+      },
+      { label: 'Margin Report', to: '/systems/business-overview/margin-report' }
     ]
   },
   {
