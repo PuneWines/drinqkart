@@ -13,34 +13,9 @@ export const useAuth = () => useContext(AuthContext);
 // (hr_user, vishal_snacks_user, etc.) so legacy subsystem components continue to function.
 const STORAGE_KEY = "drinqkart_user";
 
-const issueSessionCookie = async (userId) => {
-  if (!userId) return null;
-  try {
-    const res = await fetch("/api/auth/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      credentials: "include",
-      body: JSON.stringify({ userId }),
-    });
-    if (!res.ok) return null;
-    const data = await res.json();
-    return data?.user || null;
-  } catch (e) {
-    console.warn("Failed to issue session cookie:", e);
-    return null;
-  }
-};
+const issueSessionCookie = async () => null;
 
-const clearSessionCookie = async () => {
-  try {
-    await fetch("/api/auth/logout", {
-      method: "POST",
-      credentials: "include",
-    });
-  } catch (e) {
-    console.warn("Failed to clear session cookie:", e);
-  }
-};
+const clearSessionCookie = async () => {};
 
 export const parseChecklistAllowedPages = (userData) => {
   if (!userData) return [];
@@ -439,30 +414,9 @@ export const AuthProvider = ({ children }) => {
         "/login",
       ].some((prefix) => window.location.pathname.startsWith(prefix));
 
-    const initCookieSession = async () => {
-      if (isPublicPortalRoute && !user?.id) return;
-      try {
-        const res = await fetch("/api/auth/me", { credentials: "include" });
-        if (!active) return;
-        if (res.ok) {
-          const data = await res.json();
-          if (data?.authenticated && data?.user) {
-            const cookieUser = { ...(user || {}), ...data.user, system: user?.system || "checklist" };
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(cookieUser));
-            syncSubsystemSessions(cookieUser);
-            setUser(cookieUser);
-            return;
-          }
-        }
-      } catch (e) {
-        // Backend proxy might not be running in standalone preview; fall back safely
-      }
-      if (user?.id) {
-        await issueSessionCookie(user.id);
-        refreshUser();
-      }
-    };
-    initCookieSession();
+    if (user?.id) {
+      refreshUser();
+    }
     return () => { active = false; };
   }, []);
 
@@ -482,14 +436,7 @@ export const AuthProvider = ({ children }) => {
         });
         const data = await res.json().catch(() => ({}));
         if (res.ok && data?.success && data?.token && data?.user) {
-          try {
-            await fetch("/api/auth/set-token", {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              credentials: "include",
-              body: JSON.stringify({ token: data.token }),
-            });
-          } catch {}
+          localStorage.setItem("drinqkart_auth_token", data.token);
           return { success: true, user: data.user };
         }
         if (res.status === 401 || res.status === 403) {
@@ -730,6 +677,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   const logout = () => {
+    localStorage.removeItem("drinqkart_auth_token");
     clearSessionCookie();
     localStorage.removeItem(STORAGE_KEY);
     clearSubsystemSessions();
