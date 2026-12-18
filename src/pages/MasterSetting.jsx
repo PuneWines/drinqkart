@@ -165,7 +165,7 @@ const AVAILABLE_SYSTEMS = [
     sections: [
       {
         title: "BUSINESS OVERVIEW MODULES",
-        pages: ["Scheme Discussions", "Trader Invoices", "Shop Visit", "Margin Report"],
+        pages: ["Scheme Discussions", "Trader Invoices", "Shop Visit", "Margin Report", "Master Margin"],
       },
       {
         title: "FEEDBACK MODULE",

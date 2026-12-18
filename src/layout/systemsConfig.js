@@ -183,7 +183,8 @@ export const systems = [
           { label: 'Masters & Setup', to: '/systems/business-overview/document-manager/masters' }
         ]
       },
-      { label: 'Margin Report', to: '/systems/business-overview/margin-report' }
+      { label: 'Margin Report', to: '/systems/business-overview/margin-report' },
+      { label: 'Master Margin', to: '/systems/business-overview/master-margin' }
     ]
   },
   {

@@ -11,6 +11,7 @@ import StockBalanceDashboard from './pages/StockBalanceDashboard';
 import GiftStockDashboard from './pages/GiftStockDashboard';
 import DocumentManager from './pages/DocumentManager';
 import MarginReport from './pages/MarginReport';
+import MasterMargin from './pages/MasterMargin';
 import { Toaster } from 'react-hot-toast';
 
 function BusinessOverviewApp({ onCollapseSidebar }) {
@@ -53,6 +54,7 @@ function BusinessOverviewApp({ onCollapseSidebar }) {
             <Route path="gift-stock/trader-master" element={<GiftStockDashboard defaultTab="trader-master" />} />
             <Route path="gift-stock/:tab" element={<GiftStockDashboard />} />
             <Route path="margin-report" element={<MarginReport />} />
+            <Route path="master-margin" element={<MasterMargin />} />
             <Route path="*" element={<Navigate to="feedback/customer" replace />} />
           </Routes>
         </main>
