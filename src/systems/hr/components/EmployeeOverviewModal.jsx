@@ -113,7 +113,7 @@ const HARDWARE_DEVICES = [
   { name: 'KUNAL KHARGHAR', serial: 'AMDB25120600859' }
 ];
 
-const resolvePunchedStore = (att) => {
+const resolvePunchedStore = (att, shopMap = {}) => {
   if (!att) return null;
 
   // 1. Check explicit punch_location or punched_location
@@ -131,9 +131,15 @@ const resolvePunchedStore = (att) => {
     if (matchedDevice) return matchedDevice.name;
   }
 
-  // 3. Check explicit store_name on punch attendance log only if not empty / not placeholder / not fallback
-  if (att.store_name && att.store_name !== '-' && att.store_name.trim() !== '' && att.store_name.toUpperCase() !== 'MUMBAI' && att.store_name.toUpperCase() !== 'ALL') {
-    return att.store_name.trim();
+  // 3. Check explicit store_name, shop_name, or location on punch attendance log
+  const fallbackLoc = att.store_name || att.shop_name || att.location;
+  if (fallbackLoc && fallbackLoc !== '-' && String(fallbackLoc).trim() !== '' && String(fallbackLoc).toUpperCase() !== 'MUMBAI' && String(fallbackLoc).toUpperCase() !== 'ALL') {
+    return String(fallbackLoc).trim();
+  }
+
+  // 4. Map store_id foreign key via shop table
+  if (att.store_id != null && shopMap[att.store_id]) {
+    return shopMap[att.store_id];
   }
 
   return null;
@@ -167,6 +173,25 @@ export default function EmployeeOverviewModal({
   const [payrollLoading, setPayrollLoading] = useState(false);
 
   const [employeeProfile, setEmployeeProfile] = useState(null);
+  const [expandedTimecardDay, setExpandedTimecardDay] = useState(null);
+  const [shopMap, setShopMap] = useState({});
+
+  useEffect(() => {
+    supabase
+      .from('shop')
+      .select('id, shop_name, full_name')
+      .then(({ data }) => {
+        if (data) {
+          const map = {};
+          data.forEach((s) => {
+            if (s.id != null) {
+              map[s.id] = s.shop_name || s.full_name || '';
+            }
+          });
+          setShopMap(map);
+        }
+      });
+  }, []);
 
   useEffect(() => {
     if (isOpen) {
@@ -660,7 +685,7 @@ export default function EmployeeOverviewModal({
         date,
         row.dayName,
         row.hasRoster ? row.shiftName : 'Roster Not Available',
-        resolvePunchedStore(row.attendance) || '-',
+        resolvePunchedStore(row.attendance, shopMap) || '-',
         `${row.scheduledStartStr} - ${row.scheduledEndStr}`,
         ...inOutLunch,
         row.workHrsStr,
@@ -1058,6 +1083,7 @@ export default function EmployeeOverviewModal({
           )}
 
           <div className="flex flex-wrap items-center justify-between gap-4">
+            {!inline && (
             <div className="flex items-center gap-4">
               <div className="relative">
                 {avatar ? (
@@ -1094,6 +1120,7 @@ export default function EmployeeOverviewModal({
                 </p>
               </div>
             </div>
+            )}
 
             {/* Month Picker & View Tabs */}
             <div className="flex flex-wrap items-center gap-3">
@@ -1129,10 +1156,10 @@ export default function EmployeeOverviewModal({
                 </button>
               )}
 
-              <div className="flex bg-white/10 p-1 rounded-xl border border-white/10">
+              <div className="grid grid-cols-3 sm:flex sm:w-auto w-full gap-1 bg-white/10 p-1 rounded-xl border border-white/10">
                 <button
                   onClick={() => setActiveTab('timecard')}
-                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     activeTab === 'timecard' ? 'bg-white text-indigo-950 shadow-md font-bold' : 'text-indigo-200 hover:text-white'
                   }`}
                 >
@@ -1140,7 +1167,7 @@ export default function EmployeeOverviewModal({
                 </button>
                 <button
                   onClick={() => setActiveTab('timeline')}
-                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     activeTab === 'timeline' ? 'bg-white text-indigo-950 shadow-md font-bold' : 'text-indigo-200 hover:text-white'
                   }`}
                 >
@@ -1148,7 +1175,7 @@ export default function EmployeeOverviewModal({
                 </button>
                 <button
                   onClick={() => setActiveTab('deduction')}
-                  className={`px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
+                  className={`shrink-0 whitespace-nowrap px-3 py-1 text-xs font-semibold rounded-lg transition-all cursor-pointer ${
                     activeTab === 'deduction' ? 'bg-white text-indigo-950 shadow-md font-bold' : 'text-indigo-200 hover:text-white'
                   }`}
                 >
@@ -1239,7 +1266,127 @@ export default function EmployeeOverviewModal({
               <p className="text-sm font-semibold text-slate-700">Loading attendance data...</p>
             </div>
           ) : activeTab === 'timecard' ? (
-            <div className="bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
+            <>
+              {/* Mobile Card View */}
+              <div className="md:hidden space-y-2.5">
+                {dayRows.map((row) => {
+                  const punchedShopName = resolvePunchedStore(row.attendance, shopMap);
+                  const isExpanded = expandedTimecardDay === row.dayNum;
+                  const statusStr = String(row.status || '').trim();
+                  const statusCode = statusStr === 'Present' || statusStr === 'P'
+                    ? 'P'
+                    : statusStr === 'Late' || statusStr === 'L'
+                    ? 'L'
+                    : statusStr === 'Absent' || statusStr === 'A'
+                    ? 'A'
+                    : statusStr === 'Half Day' || statusStr === 'HD' || statusStr === 'H'
+                    ? 'H'
+                    : statusStr === 'On Leave'
+                    ? 'L'
+                    : statusStr === 'HOLIDAY' || statusStr === 'Holiday'
+                    ? 'HO'
+                    : statusStr === 'Weekly Off' || statusStr === 'WO' || statusStr === 'Day Off' || statusStr === 'DO'
+                    ? 'WO'
+                    : statusStr.slice(0, 2).toUpperCase() || '-';
+
+                  const badgeColor = statusCode === 'P'
+                    ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                    : statusCode === 'A'
+                    ? 'bg-red-50 text-red-700 border-red-200'
+                    : statusCode === 'H'
+                    ? 'bg-amber-50 text-amber-700 border-amber-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200';
+
+                  const inTimeVal = row.inTimeFormatted && row.inTimeFormatted !== '-' ? row.inTimeFormatted : null;
+                  const outTimeVal = row.outTimeFormatted && row.outTimeFormatted !== '-' ? row.outTimeFormatted : null;
+                  const inOutText = row.isBeforeJoining
+                    ? 'Before Joining'
+                    : inTimeVal && outTimeVal
+                    ? `${inTimeVal} → ${outTimeVal}`
+                    : inTimeVal
+                    ? `${inTimeVal} → --`
+                    : row.status || 'No Punch';
+                  const workHrsVal = row.workHoursStr || row.workHours || '--';
+                  const scheduledVal = row.scheduledStartStr && row.scheduledEndStr
+                    ? `${row.scheduledStartStr} - ${row.scheduledEndStr}`
+                    : '-';
+                  const lunchVal = row.lunchStr || '-';
+                  const lateVal = row.lateMins > 0 ? `${row.lateMins}m` : '-';
+
+                  return (
+                    <div
+                      key={row.dayNum}
+                      className="bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => setExpandedTimecardDay(isExpanded ? null : row.dayNum)}
+                        className="w-full px-3.5 py-3 flex items-center justify-between gap-3 text-left cursor-pointer hover:bg-slate-50/70 transition-colors"
+                      >
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-11 h-11 rounded-xl bg-slate-100 flex flex-col items-center justify-center shrink-0">
+                            <span className="text-sm font-black text-slate-900 leading-none">
+                              {String(row.dayNum).padStart(2, '0')}
+                            </span>
+                            <span className="text-[10px] font-bold text-slate-500 uppercase mt-0.5">
+                              {String(row.dayName || '').slice(0, 3)}
+                            </span>
+                          </div>
+                          <div className="min-w-0">
+                            <div className="text-xs font-bold text-slate-900 truncate">
+                              {inOutText}
+                            </div>
+                            <div className={`text-xs font-bold mt-0.5 ${
+                              workHrsVal !== '--' && String(workHrsVal).startsWith('0') && Number(String(workHrsVal).slice(0, 2)) < 8
+                                ? 'text-amber-600'
+                                : 'text-indigo-600'
+                            }`}>
+                              {workHrsVal}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="flex items-center gap-2 shrink-0">
+                          <span className={`w-7 h-7 rounded-lg border text-xs font-black flex items-center justify-center ${badgeColor}`}>
+                            {statusCode}
+                          </span>
+                          <span className={`text-slate-400 text-xs transition-transform duration-200 ${isExpanded ? 'rotate-180' : ''}`}>
+                            ▾
+                          </span>
+                        </div>
+                      </button>
+
+                      {isExpanded && (
+                        <div className="px-3.5 pb-3.5 pt-2.5 border-t border-slate-100 grid grid-cols-2 gap-3 text-xs bg-slate-50/40">
+                          <div>
+                            <div className="text-[11px] text-slate-400 font-medium">Location</div>
+                            <div className="font-bold text-amber-700 mt-0.5">{punchedShopName || '-'}</div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] text-slate-400 font-medium">Scheduled</div>
+                            <div className="font-mono font-semibold text-slate-800 mt-0.5">{scheduledVal}</div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] text-slate-400 font-medium">Lunch Duration</div>
+                            <div className="font-mono font-semibold text-slate-800 mt-0.5">{lunchVal}</div>
+                          </div>
+                          <div>
+                            <div className="text-[11px] text-slate-400 font-medium">Late</div>
+                            <div className="font-semibold text-slate-800 mt-0.5">{lateVal}</div>
+                          </div>
+                          <div className="col-span-2">
+                            <div className="text-[11px] text-slate-400 font-medium">Roster</div>
+                            <div className="font-medium text-slate-700 mt-0.5">{row.rosterName || 'Roster Not Available'}</div>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table View */}
+              <div className="hidden md:block bg-white rounded-2xl border border-slate-200/80 shadow-sm overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-xs">
                   <thead className="bg-slate-50 border-b border-slate-200 text-slate-600">
@@ -1259,7 +1406,7 @@ export default function EmployeeOverviewModal({
                   </thead>
                   <tbody className="divide-y divide-slate-100 font-medium">
                     {dayRows.map((row) => {
-                      const punchedShopName = resolvePunchedStore(row.attendance);
+                      const punchedShopName = resolvePunchedStore(row.attendance, shopMap);
                       const isWeekendDay = ['Fri', 'Sat', 'Sun'].includes(row.dayName);
                       const isHoliday = row.status === 'HOLIDAY' || row.status === 'Holiday';
                       const hasValidPunches = row.hasValidWorkingPunch;
@@ -1404,6 +1551,7 @@ export default function EmployeeOverviewModal({
                 </table>
               </div>
             </div>
+            </>
           ) : activeTab === 'score' ? (
             <div className="p-6 space-y-4">
               <div>

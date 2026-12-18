@@ -2071,15 +2071,8 @@ const AttendanceDaily = () => {
         let metrics = calculateMetricsFromManualPunches(finalManualPunches.manual, date, shiftEntry);
 
         updateData.manual_punches = finalManualPunches;
-        updateData.in_time = metrics.in_time;
-        updateData.out_time = metrics.out_time;
-        updateData.punch_miss = metrics.punch_miss;
-        updateData.punch_miss_msg = metrics.punch_miss_msg;
         updateData.working_hour = metrics.working_hour;
         updateData.late_minute = metrics.late_minute;
-        updateData.standard_lunch = metrics.standard_lunch;
-        updateData.waste_time = metrics.waste_time;
-        updateData.is_late = metrics.late_minute > 0;
         
         // Respect the selected status from the modal
         updateData.status = newStatus;
@@ -2096,12 +2089,6 @@ const AttendanceDaily = () => {
       } else {
         const clampedIn = inTime && inTime !== '-' ? (isBefore9AM(inTime) ? null : inTime) : null;
         const clampedOut = outTime ? clampOutTimeTo11PM(outTime, date) : null;
-        if (inTime !== undefined) {
-          updateData.in_time = clampedIn ? formatToISTISOString(clampedIn) : null;
-        }
-        if (outTime !== undefined) {
-          updateData.out_time = clampedOut ? formatToISTISOString(clampedOut) : null;
-        }
 
         if (clampedIn || clampedOut) {
           if (clampedIn && clampedOut && clampedIn !== '-' && clampedOut !== '-') {
