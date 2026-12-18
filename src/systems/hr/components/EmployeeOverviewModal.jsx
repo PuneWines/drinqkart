@@ -1448,13 +1448,19 @@ export default function EmployeeOverviewModal({
                   <h3 className="text-base font-black text-slate-800">Monthly Deductions Breakdown</h3>
                   <p className="text-xs text-slate-500">Late-minute penalties (0.5 day per 240 min) and weekend uninformed absences</p>
                 </div>
-                <div className="flex items-center gap-2 text-xs">
-                  <span className="px-2.5 py-1 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">
+                <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+                  <div className="px-2.5 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 font-bold">
                     Total Late: {totalLateAfterGrace} min
-                  </span>
-                  <span className="px-2.5 py-1 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold">
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-rose-50 border border-rose-200 text-rose-700 font-bold">
                     Late Deduction: {lateDeductionDays} Days
-                  </span>
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-orange-50 border border-orange-200 text-orange-700 font-bold">
+                    Weekend Deduction: {weekendDeductionDays} Days
+                  </div>
+                  <div className="px-2.5 py-1.5 rounded-lg bg-slate-100 border border-slate-300 text-slate-800 font-bold">
+                    Total Deduction: {lateDeductionDays + weekendDeductionDays} Days
+                  </div>
                 </div>
               </div>
               <div className="bg-white rounded-xl border border-slate-200 overflow-hidden">
