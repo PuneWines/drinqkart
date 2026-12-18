@@ -64,7 +64,7 @@ const ConsoleRoute = ({ children, systemId }) => {
   // Centralized apex authority check for Superadmin
   const isSuperadmin = isUserSuperadmin(user);
 
-  const isProfileRoute = location.pathname.startsWith('/systems/profile');
+  const isProfileRoute = location.pathname.startsWith('/systems/profile') || location.pathname.startsWith('/training');
   const activeSys = getActiveSystem(systems, location.pathname);
   const targetSysId = isProfileRoute ? null : (systemId || activeSys?.id);
 
@@ -341,6 +341,14 @@ const AppLayout = () => {
           />
           <Route
             path="/systems/profile"
+            element={
+              <ConsoleRoute>
+                <ProfilePage />
+              </ConsoleRoute>
+            }
+          />
+          <Route
+            path="/training"
             element={
               <ConsoleRoute>
                 <ProfilePage />

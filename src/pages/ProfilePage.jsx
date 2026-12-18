@@ -10,7 +10,7 @@ import {
   CheckCircle2, XCircle, AlertCircle, ClipboardList,
   Users, Coins, ShoppingCart, ShieldCheck, MessageSquare,
   FileText, Activity, ArrowRight, Check, Pencil, Camera, Upload, X, Loader2,
-  Video, Play, ChevronRight, Info, Sparkles, Plus, PlayCircle, Trash2
+  Video, Play, ChevronRight, ChevronDown, Info, Sparkles, Plus, PlayCircle, Trash2
 } from 'lucide-react';
 
 const SYSTEM_DETAILS = {
@@ -105,6 +105,8 @@ const formatList = (raw) => {
 
 export default function ProfilePage() {
   const [profile, setProfile] = useState(null);
+  const [showAccessDetails, setShowAccessDetails] = useState(false);
+  const [activeTaskTab, setActiveTaskTab] = useState('Checklist');
   const overviewInitialMonth = useMemo(() => new Date(), []);
   const overviewEmployee = useMemo(() => ({
     id: profile?.employeeId || profile?.employee_id || profile?.id,
@@ -113,8 +115,8 @@ export default function ProfilePage() {
     user_name: profile?.userName || profile?.user_name || profile?.username,
     store_name: profile?.shopName || profile?.shop_name || profile?.assigned_shop || '',
     designation: profile?.role || 'User',
-    avatar: profile?.profile_image || profile?.avatar_url,
-  }), [profile?.employeeId, profile?.employee_id, profile?.id, profile?.userName, profile?.user_name, profile?.username, profile?.shopName, profile?.shop_name, profile?.assigned_shop, profile?.role, profile?.profile_image, profile?.avatar_url]);
+    avatar: null,
+  }), [profile?.employeeId, profile?.employee_id, profile?.id, profile?.userName, profile?.user_name, profile?.username, profile?.shopName, profile?.shop_name, profile?.assigned_shop, profile?.role]);
   const [permissions, setPermissions] = useState([]);
   const [tasks, setTasks] = useState([]);
   const [attendanceLogs, setAttendanceLogs] = useState([]);
@@ -138,12 +140,12 @@ export default function ProfilePage() {
   const urlSys = searchParams.get('sys');
 
   useEffect(() => {
-    if (urlMode === 'training') {
+    if (location.pathname === '/training' || urlMode === 'training') {
       setProfileMode('training');
     } else {
       setProfileMode('overview');
     }
-  }, [urlMode]);
+  }, [location.pathname, urlMode]);
 
   useEffect(() => {
     if (urlSys) {
@@ -897,64 +899,35 @@ export default function ProfilePage() {
         </div>
 
         {/* Dynamic Mode Toggle Switch inside Profile Page Div */}
-        <div className="flex items-center p-1 bg-slate-100 rounded-xl border border-slate-200 shadow-inner w-full sm:w-auto">
+        <div className="relative flex items-center p-1 bg-slate-100 rounded-full border border-slate-200/80 w-full sm:w-auto overflow-hidden">
+          <div
+            aria-hidden="true"
+            className={`absolute top-1 bottom-1 w-[calc(50%-4px)] rounded-full bg-white shadow-sm transition-transform duration-300 ease-out ${
+              profileMode === 'training' ? 'translate-x-full' : 'translate-x-0'
+            }`}
+          />
           <button
+            type="button"
             onClick={() => handleModeToggle('overview')}
-            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${profileMode === 'overview'
-                ? 'bg-slate-900 text-amber-400 shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
+            style={{ borderRadius: '9999px' }}
+            className={`relative z-10 flex-1 sm:min-w-[140px] px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
+              profileMode === 'overview' ? 'text-indigo-700' : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <User className="w-3.5 h-3.5" />
-            <span>My Profile Overview</span>
+            <User className="w-3.5 h-3.5 shrink-0" />
+            <span>Profile Overview</span>
           </button>
 
           <button
+            type="button"
             onClick={() => handleModeToggle('training')}
-            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${profileMode === 'training'
-                ? 'bg-rose-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
+            style={{ borderRadius: '9999px' }}
+            className={`relative z-10 flex-1 sm:min-w-[140px] px-3 py-2 text-xs font-bold whitespace-nowrap transition-colors duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${
+              profileMode === 'training' ? 'text-rose-600' : 'text-slate-600 hover:text-slate-900'
+            }`}
           >
-            <Video className="w-3.5 h-3.5" />
-            <span>Training & Tutorial Videos</span>
-          </button>
-
-          <button
-            onClick={() => {
-              handleModeToggle('deduction');
-              if (deductionsList.length === 0 && !deductionsLoading) {
-                setDeductionsLoading(true);
-                const empCode = user?.employee_id || user?.emp_id || '';
-                Promise.all([
-                  supabase.from('hr_management_advance_requests').select('*').eq('employee_id', empCode).order('created_at', { ascending: false }).then(r => r.data || []).catch(() => []),
-                  supabase.from('hr_penalty').select('*').eq('employee_id', empCode).order('date', { ascending: false }).then(r => r.data || []).catch(() => [])
-                ]).then(([advs, pens]) => {
-                  const combined = [
-                    ...advs.map(a => ({
-                      date: a.created_at ? a.created_at.slice(0, 10) : '-',
-                      type: a.type || 'Advance',
-                      value: `₹${Number(a.approved_amount || a.amount || 0).toLocaleString()}`,
-                      reason: a.reason || '—'
-                    })),
-                    ...pens.map(p => ({
-                      date: p.date || '-',
-                      type: 'Late-Minute Penalty',
-                      value: `${p.late_minutes || 0} min late`,
-                      reason: `Roster: ${p.roster_time || '-'} | Punch: ${p.punch_time || '-'}`
-                    }))
-                  ];
-                  setDeductionsList(combined);
-                }).finally(() => setDeductionsLoading(false));
-              }
-            }}
-            className={`flex-1 sm:flex-none px-5 py-2 rounded-lg text-xs font-black transition-all cursor-pointer flex items-center justify-center gap-2 ${profileMode === 'deduction'
-                ? 'bg-amber-600 text-white shadow-xs'
-                : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-              }`}
-          >
-            <FileText className="w-3.5 h-3.5" />
-            <span>Deduction</span>
+            <Video className="w-3.5 h-3.5 shrink-0" />
+            <span>Training Videos</span>
           </button>
         </div>
       </div>
@@ -1125,246 +1098,186 @@ export default function ProfilePage() {
         <div className="flex flex-col gap-6 animate-in fade-in duration-200">
 
           {/* 1. Hero Profile Header */}
-          <div className="bg-white rounded-2xl p-6 sm:p-8 shadow-sm border border-slate-200/90 flex flex-col md:flex-row items-center md:items-start justify-between gap-6">
-            <div className="flex flex-col md:flex-row items-center md:items-center gap-6 text-center md:text-left w-full">
-              <div className="relative shrink-0 group">
-                {profile.profileImage && !imageError ? (
-                  <img
-                    src={profile.profileImage}
-                    alt={profile.userName}
-                    onError={() => setImageError(true)}
-                    className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl object-cover border-2 border-slate-200 shadow-md ring-2 ring-slate-100"
-                  />
-                ) : (
-                  <div className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl bg-slate-900 text-amber-400 flex items-center justify-center font-black text-3xl sm:text-4xl shadow-md border-2 border-amber-400/40 select-none">
-                    {profile.userName?.slice(0, 2) || 'U'}
-                  </div>
-                )}
-                <span className="absolute -top-1 -left-1 w-4 h-4 bg-emerald-500 border-2 border-white rounded-full" title="Active Account" />
-                <button
-                  onClick={openImageModal}
-                  type="button"
-                  title="Edit Profile Picture"
-                  style={{ borderRadius: '50%' }}
-                  className="absolute -bottom-1 -right-1 w-8 h-8 !rounded-full bg-slate-900 text-amber-400 border-2 border-white shadow-lg hover:bg-slate-800 hover:scale-110 active:scale-95 transition-all flex items-center justify-center cursor-pointer z-10"
-                >
-                  <Pencil className="w-4 h-4" />
-                </button>
-              </div>
-
-              <div className="flex flex-col gap-2 min-w-0 flex-1">
-                <h1 className="text-2xl sm:text-3xl font-black text-slate-950 tracking-tight leading-tight">
-                  {profile.userName || 'User Name'}
-                </h1>
-
-                <div className="flex flex-wrap items-center justify-center md:justify-start gap-2 pt-0.5">
-                  <span className="bg-slate-900 text-amber-400 border border-slate-800 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-md shadow-2xs">
-                    Role : <span className="capitalize">{profile.role || 'User'}</span>
-                  </span>
-
-                  <span className="bg-slate-100 text-slate-900 border border-slate-200 text-[11px] font-extrabold uppercase tracking-wider px-3 py-1 rounded-md flex items-center gap-1.5 shadow-2xs">
-                    <Shield className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                    Employee ID : <span className="font-mono font-black">{profile.employeeId || 'N/A'}</span>
-                  </span>
-
-                  <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-black uppercase tracking-wider px-3 py-1 rounded-md flex items-center gap-1.5 shadow-2xs">
-                    <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" /> Active User
-                  </span>
-                </div>
-
-                <div className="flex flex-wrap items-center justify-center md:justify-start gap-3 text-xs font-bold text-slate-800 pt-1">
-                  {profile.email && profile.email !== 'N/A' && (
-                    <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
-                      <Mail className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                      <span>Email : <strong className="font-extrabold text-slate-900">{profile.email}</strong></span>
+          <div className="bg-white rounded-2xl p-5 shadow-2xs border border-slate-200/90">
+            <div className="flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3.5 min-w-0">
+                <div className="relative shrink-0 group">
+                  {(profile.profileImage || profile.profile_image || profile.avatar_url || profile.employeeImage || profile.employee_image || profile.photo_url) && !imageError ? (
+                    <img
+                      src={profile.profileImage || profile.profile_image || profile.avatar_url || profile.employeeImage || profile.employee_image || profile.photo_url}
+                      alt={profile.userName}
+                      onError={() => setImageError(true)}
+                      className="w-14 h-14 rounded-2xl object-cover border border-slate-200 shadow-2xs"
+                    />
+                  ) : (
+                    <div className="w-14 h-14 rounded-2xl bg-slate-900 text-white flex items-center justify-center font-black text-xl tracking-tight select-none">
+                      {profile.userName?.slice(0, 2).toUpperCase() || 'U'}
                     </div>
                   )}
-                  {profile.number && profile.number !== 'N/A' && (
-                    <div className="flex items-center gap-2 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200/80 shadow-2xs">
-                      <Phone className="w-3.5 h-3.5 text-amber-600 shrink-0" />
-                      <span>Number : <strong className="font-extrabold text-slate-900">{profile.number}</strong></span>
-                    </div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Shop Access & Counter Access Section */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col gap-3">
-              <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-                <div className="flex items-center gap-2.5 text-slate-950">
-                  <div className="p-2.5 bg-slate-900 text-amber-400 rounded-xl shadow-2xs">
-                    <Store className="w-4.5 h-4.5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black uppercase tracking-wider text-slate-950">Shop Access</h3>
-                    <span className="text-xs text-slate-600 font-semibold">Assigned shops and locations</span>
-                  </div>
-                </div>
-                <span className="text-xs font-black text-slate-800 bg-slate-100 border border-slate-200 px-2.5 py-1 rounded-md shadow-2xs">
-                  {formattedShops.length} Shops
-                </span>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
-                {/* Column 1: Assigned Primary Shop Name */}
-                <div className="flex flex-col gap-2 p-3 bg-slate-50/80 rounded-xl border border-slate-200/70">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-slate-600" /> Assigned Shop Name
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {formattedPrimaryShops.length === 0 ? (
-                      <span className="text-xs text-slate-400 italic">No primary shop assigned</span>
-                    ) : (
-                      formattedPrimaryShops.map((shop, idx) => (
-                        <span key={idx} className="inline-flex items-center gap-1 px-2.5 py-1 bg-slate-900 text-amber-400 rounded-lg text-xs font-black shadow-2xs">
-                          {shop}
-                        </span>
-                      ))
-                    )}
-                  </div>
+                  <button
+                    onClick={openImageModal}
+                    type="button"
+                    title="Edit Profile Picture"
+                    style={{ borderRadius: '50%' }}
+                    className="absolute -bottom-1 -right-1 w-6 h-6 !rounded-full bg-slate-900 text-amber-400 border-2 border-white shadow-sm hover:bg-slate-800 transition-all flex items-center justify-center cursor-pointer opacity-0 group-hover:opacity-100"
+                  >
+                    <Pencil className="w-3 h-3" />
+                  </button>
                 </div>
 
-                {/* Column 2: Assigned Access To (User Access) */}
-                <div className="flex flex-col gap-2 p-3 bg-slate-50/80 rounded-xl border border-slate-200/70">
-                  <span className="text-[11px] font-black uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
-                    <Store className="w-3.5 h-3.5 text-amber-600" /> Assigned Access To
-                  </span>
-                  <div className="flex flex-wrap gap-1.5">
-                    {formattedUserAccess.length === 0 ? (
-                      <span className="text-xs text-slate-400 italic">No additional shop access</span>
-                    ) : (
-                      formattedUserAccess.map((access, idx) => (
-                        <span key={idx} className="inline-flex items-center gap-1 px-2.5 py-1 bg-amber-100 text-amber-950 border border-amber-300 rounded-lg text-xs font-extrabold shadow-2xs">
-                          {access}
-                        </span>
-                      ))
-                    )}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col gap-3">
-              <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-                <div className="flex items-center gap-2.5 text-slate-950">
-                  <div className="p-2.5 bg-amber-500 text-slate-950 rounded-xl shadow-2xs">
-                    <Coins className="w-4.5 h-4.5" />
-                  </div>
-                  <div>
-                    <h3 className="text-sm font-black uppercase tracking-wider text-slate-950">Counter Access</h3>
-                    <span className="text-xs text-slate-600 font-semibold">Accessible cash counters</span>
-                  </div>
-                </div>
-                <span className="text-xs font-black text-amber-900 bg-amber-100 border border-amber-300 px-2.5 py-1 rounded-md shadow-2xs">
-                  {formattedCounters.length} Counters
-                </span>
-              </div>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {formattedCounters.length === 0 ? (
-                  <span className="text-xs text-slate-500 italic">No counter access assigned</span>
-                ) : (
-                  formattedCounters.map((counter, idx) => (
-                    <span key={idx} className="inline-flex items-center gap-1.5 px-3 py-1 bg-amber-50 text-amber-950 border border-amber-200 rounded-xl text-xs font-extrabold shadow-2xs hover:bg-amber-100 transition-colors">
-                      <Coins className="w-3.5 h-3.5 text-amber-700" /> {counter}
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <h1 className="text-lg sm:text-xl font-black text-slate-950 tracking-tight truncate">
+                      {profile.userName || 'User Name'}
+                    </h1>
+                    <span className="bg-emerald-50 text-emerald-700 border border-emerald-200 text-[11px] font-bold px-2.5 py-0.5 rounded-full">
+                      Active
                     </span>
-                  ))
-                )}
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-500 font-medium capitalize truncate mt-0.5">
+                    {profile.role || 'User'}
+                    {(profile.shopName || profile.shop_name || profile.assigned_shop) ? ` • ${profile.shopName || profile.shop_name || profile.assigned_shop}` : ''}
+                  </p>
+                </div>
               </div>
-            </div>
-          </div>
 
-          {/* 3. Accessible Systems List */}
-          <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col gap-3">
-            <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-slate-900 text-amber-400 rounded-xl shadow-2xs">
-                  <ShieldCheck className="w-4.5 h-4.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black uppercase tracking-wider text-slate-950">Accessible Systems</h3>
-                  <span className="text-xs text-slate-600 font-semibold">Extracted from master system access permissions</span>
-                </div>
-              </div>
-              <span className="text-xs font-black text-slate-900 bg-slate-100 border border-slate-200 px-3 py-1 rounded-md shadow-2xs">
-                {permissions.length} Authorized Systems
+              <span className="bg-slate-100 text-slate-600 font-mono text-xs font-semibold px-3 py-1.5 rounded-xl shrink-0">
+                ID: {profile.employeeId || 'N/A'}
               </span>
             </div>
 
-            <div className="flex flex-wrap gap-2.5 pt-1">
-              {permissions.length === 0 ? (
-                <span className="text-xs text-slate-400 italic">No system permissions found</span>
-              ) : (
-                permissions.map((sysKey) => {
-                  const info = getSystemInfo(sysKey);
-                  const Icon = info.icon;
-                  return (
-                    <div key={sysKey} className={`flex items-center gap-2 px-3.5 py-2 rounded-xl border text-xs font-bold shadow-2xs transition-all ${info.color}`}>
-                      <Icon className="w-4 h-4 shrink-0" />
-                      <span>{info.name}</span>
-                    </div>
-                  );
-                })
+            <div className="border-t border-slate-100 my-4" />
+
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-600 font-medium">
+              <div className="flex items-center gap-1.5">
+                <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>{profile.number && profile.number !== 'N/A' ? profile.number : (profile.email || 'N/A')}</span>
+              </div>
+              <div className="flex items-center gap-1.5">
+                <Calendar className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span>
+                  Joined: {profile.joined_at || profile.created_at
+                    ? new Date(profile.joined_at || profile.created_at).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' })
+                    : 'N/A'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* Collapsible Summary Pill Bar (Mobile) */}
+          <div className="md:hidden bg-white rounded-2xl border border-slate-200/90 shadow-2xs overflow-hidden">
+            <button
+              type="button"
+              onClick={() => setShowAccessDetails(prev => !prev)}
+              className="w-full px-4 py-3 flex items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors cursor-pointer text-left"
+            >
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="bg-amber-50 text-amber-800 border border-amber-200/80 text-xs font-bold px-3 py-1 rounded-lg">
+                  {(profile.primaryShop || profile.shop_name || profile.assigned_shop)
+                    ? `${profile.primaryShop || profile.shop_name || profile.assigned_shop}`
+                    : (formatList(profile.shopAccess || profile.shopName).length > 0 ? `${formatList(profile.shopAccess || profile.shopName)[0]} Shop` : '0 Shops')}
+                </span>
+                <span className="bg-emerald-50 text-emerald-700 border border-emerald-200/80 text-xs font-bold px-3 py-1 rounded-lg">
+                  {permissions.length} Systems
+                </span>
+              </div>
+              <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform duration-200 ${showAccessDetails ? 'rotate-180' : ''}`} />
+            </button>
+          </div>
+
+          {showAccessDetails && (
+            <div className="md:hidden bg-white rounded-2xl border border-slate-200/90 shadow-2xs p-4 space-y-4 animate-in fade-in duration-200">
+              {/* Shop Header: Primary Shop & Access Shop */}
+              <div className="grid grid-cols-2 gap-2 text-xs">
+                <div className="bg-amber-50/60 border border-amber-200/70 rounded-xl px-3 py-2">
+                  <div className="text-[10px] text-amber-700 font-semibold uppercase">Primary Shop</div>
+                  <div className="font-bold text-slate-900 mt-0.5 truncate">
+                    {profile.primaryShop || profile.shop_name || profile.assigned_shop || 'None'}
+                  </div>
+                </div>
+                <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                  <div className="text-[10px] text-slate-500 font-semibold uppercase">Access Shop</div>
+                  <div className="font-bold text-slate-900 mt-0.5 truncate">
+                    {Array.from(new Set(formatList(profile.shopAccess || profile.shopName))).length > 0 ? Array.from(new Set(formatList(profile.shopAccess || profile.shopName))).join(', ') : 'None'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Authorized Systems */}
+              {permissions.length > 0 && (
+                <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
+                  {permissions.map((sysKey) => {
+                    const info = getSystemInfo(sysKey);
+                    const SysIcon = info.icon;
+                    return (
+                      <div
+                        key={sysKey}
+                        className="flex items-center gap-2 px-3 py-2 rounded-xl border border-slate-200/80 bg-slate-50/70 text-xs font-semibold text-slate-800"
+                      >
+                        <SysIcon className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+                        <span className="truncate">{info.name}</span>
+                      </div>
+                    );
+                  })}
+                </div>
               )}
             </div>
-          </div>
+          )}
 
-          {/* 4. Active Tasks Directory */}
-          <div className="bg-white rounded-2xl p-5 shadow-xs border border-slate-200 flex flex-col gap-4">
-            <div className="flex items-center justify-between border-b border-slate-200/80 pb-3">
-              <div className="flex items-center gap-2.5">
-                <div className="p-2.5 bg-slate-900 text-amber-400 rounded-xl shadow-2xs">
-                  <ClipboardList className="w-4.5 h-4.5" />
-                </div>
-                <div>
-                  <h3 className="text-sm font-black uppercase tracking-wider text-slate-950">Active Tasks Directory</h3>
-                  <span className="text-xs text-slate-600 font-semibold">Company-Wide Aggregated Tasks</span>
-                </div>
+          {/* Desktop 2-Column Bento Access Row */}
+          <div className="hidden md:grid md:grid-cols-2 gap-4">
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs flex flex-col justify-between gap-3">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <Store className="w-4 h-4 text-indigo-600" />
+                  Shop Access
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-50 text-indigo-700 border border-indigo-200/70">
+                  {formatList(profile.shopName).length} {formatList(profile.shopName).length === 1 ? 'Shop' : 'Shops'}
+                </span>
               </div>
-              <span className="text-xs font-black text-slate-900 bg-slate-100 border border-slate-200 px-3 py-1 rounded-md shadow-2xs">
-                {tasks.length} Active Tasks
-              </span>
-            </div>
-
-            <div className="flex items-center justify-between gap-4 flex-wrap bg-slate-50 p-3 rounded-xl border border-slate-200/80 text-xs">
-              <span className="font-extrabold text-slate-700">Filter Tasks by Module:</span>
-              <div className="flex items-center gap-2">
-                {['Checklist', 'Delegation', 'Work'].map((type) => (
-                  <button
-                    key={type}
-                    onClick={() => setTaskSystemFilter(type)}
-                    className={`px-3 py-1.5 rounded-lg font-extrabold text-xs transition-all cursor-pointer ${taskSystemFilter === type
-                        ? 'bg-slate-900 text-amber-400 shadow-2xs'
-                        : 'bg-white text-slate-700 border border-slate-200 hover:bg-slate-100'
-                      }`}
-                  >
-                    {type}
-                  </button>
-                ))}
-              </div>
-            </div>
-
-            {tasks.filter(t => t.systemType === taskSystemFilter).length === 0 ? (
-              <div className="py-8 text-center bg-slate-50/50 rounded-xl border border-slate-200/70">
-                <CheckCircle2 className="w-8 h-8 mx-auto text-emerald-500 mb-2" />
-                <p className="text-xs font-bold text-slate-700">No active {taskSystemFilter} tasks found.</p>
-              </div>
-            ) : (
-              <div className="flex flex-col gap-2 max-h-[350px] overflow-y-auto custom-scrollbar">
-                {tasks.filter(t => t.systemType === taskSystemFilter).map((t) => (
-                  <div key={t.id} className="p-3 bg-slate-50/80 border border-slate-200/80 rounded-xl flex items-center justify-between gap-3 text-xs">
-                    <div className="flex items-center gap-2 min-w-0">
-                      <span className={`px-2 py-0.5 rounded text-[10px] font-black uppercase border ${t.tagColor}`}>
-                        {t.dynamicTag}
-                      </span>
-                      <span className="font-bold text-slate-900 truncate">{t.description}</span>
-                    </div>
-                    <span className="font-mono text-[11px] text-slate-500 shrink-0">{t.plannedDate || 'N/A'}</span>
+              <div className="grid grid-cols-2 gap-2.5 text-xs">
+                <div className="bg-amber-50/60 border border-amber-200/70 rounded-xl px-3 py-2">
+                  <div className="text-[10px] text-amber-700 font-semibold uppercase">Primary Shop</div>
+                  <div className="font-bold text-slate-900 mt-0.5 truncate">
+                    {profile.primaryShop || profile.shop_name || profile.assigned_shop || 'None'}
                   </div>
-                ))}
+                </div>
+                <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-2">
+                  <div className="text-[10px] text-slate-500 font-semibold uppercase">Access Shop</div>
+                  <div className="font-bold text-slate-900 mt-0.5 truncate">
+                    {Array.from(new Set(formatList(profile.shopAccess || profile.shopName))).length > 0 ? Array.from(new Set(formatList(profile.shopAccess || profile.shopName))).join(', ') : 'None'}
+                  </div>
+                </div>
               </div>
-            )}
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-700">
+                  <ShieldCheck className="w-4 h-4 text-emerald-600" />
+                  Authorized Systems
+                </span>
+                <span className="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/70">
+                  {permissions.length} Systems
+                </span>
+              </div>
+              <div className="flex flex-wrap gap-1.5">
+                {permissions.map((sysKey) => {
+                  const info = getSystemInfo(sysKey);
+                  const SysIcon = info.icon;
+                  return (
+                    <span
+                      key={sysKey}
+                      className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md text-[11px] font-medium bg-slate-50 text-slate-700 border border-slate-200/90"
+                    >
+                      <SysIcon className="w-3 h-3 text-slate-500" />
+                      {info.name}
+                    </span>
+                  );
+                })}
+              </div>
+            </div>
           </div>
 
           {/* 5. Employee Overview (Inline) */}

@@ -189,7 +189,7 @@ export default function ProfileTutorialVideosSection({ currentUser }) {
         </div>
 
         {/* Right Pane: Video Viewer & Description Card (8 cols) */}
-        <div className="lg:col-span-8 bg-slate-900 rounded-2xl p-5 border border-slate-800 text-white flex flex-col justify-between relative min-h-[420px]">
+        <div className="lg:col-span-8 bg-white rounded-2xl p-5 border border-slate-200 text-slate-900 flex flex-col justify-between relative min-h-[420px]">
           
           {loadingVideo ? (
             <div className="flex-1 flex flex-col items-center justify-center gap-3 py-16 text-slate-400">
@@ -225,13 +225,13 @@ export default function ProfileTutorialVideosSection({ currentUser }) {
                     <span className="text-[11px] font-extrabold text-amber-400 uppercase tracking-wider block">
                       {activeVideo.system_name || 'System Tutorial'}
                     </span>
-                    <h3 className="text-lg font-black text-white tracking-tight">
+                    <h3 className="text-lg font-black text-slate-900 tracking-tight">
                       {activeVideo.page_name || selectedPageName} Tutorial Video
                     </h3>
                   </div>
 
                   <span className="bg-slate-800 text-slate-300 text-[11px] font-semibold px-3 py-1 rounded-full border border-slate-700">
-                    Uploaded by: <strong className="text-white font-bold">{activeVideo.created_by || 'Admin'}</strong>
+                    Uploaded by: <strong className="text-slate-900 font-bold">{activeVideo.created_by || 'Admin'}</strong>
                   </span>
                 </div>
 
@@ -254,15 +254,15 @@ export default function ProfileTutorialVideosSection({ currentUser }) {
             </div>
           ) : (
             /* Empty State when no video is uploaded for the selected page */
-            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4 border border-dashed border-slate-800 rounded-2xl bg-slate-900/50">
+            <div className="flex-1 flex flex-col items-center justify-center text-center p-8 gap-4 border border-dashed border-slate-200 bg-slate-50/60 rounded-2xl bg-slate-900/50">
               <div className="p-4 bg-slate-800/80 rounded-full text-slate-400 border border-slate-700">
                 <Video className="w-10 h-10 text-amber-400/70" />
               </div>
               <div className="max-w-md flex flex-col gap-1">
-                <h4 className="text-base font-black text-white">No Tutorial Video Uploaded Yet</h4>
+                <h4 className="text-base font-black text-slate-900">No Tutorial Video Uploaded Yet</h4>
                 <p className="text-xs text-slate-400 font-medium">
                   There is currently no training video available for <strong className="text-amber-400 font-bold">{selectedPageName}</strong>. 
-                  Admins can click the <strong className="text-white">"Add Tutorial Video"</strong> button on that page to upload one.
+                  Admins can click the <strong className="text-slate-900">"Add Tutorial Video"</strong> button on that page to upload one.
                 </p>
               </div>
             </div>

@@ -183,8 +183,8 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
     }
   }, [location.pathname]);
 
-  const isTrainingMode = location.pathname === '/systems/profile' &&
-    (new URLSearchParams(location.search).get('mode') === 'training' || new URLSearchParams(location.search).get('tab') === 'training');
+  const isTrainingMode = location.pathname === '/training' || (location.pathname === '/systems/profile' &&
+    (new URLSearchParams(location.search).get('mode') === 'training' || new URLSearchParams(location.search).get('tab') === 'training'));
 
   const selectedSysParam = new URLSearchParams(location.search).get('sys') || 'checklist';
 
@@ -282,7 +282,7 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
 
                     const SysIcon = sys.icon || FileText;
                     const isSelected = selectedSysParam === sys.id;
-                    const navTo = `/systems/profile?mode=training&sys=${sys.id}`;
+                    const navTo = `/training?sys=${sys.id}`;
 
                     return (
                       <Link
@@ -506,7 +506,7 @@ const AppSidebar = ({ isMobileMenuOpen, onCloseMobileMenu, externalCollapsed, on
 
                   const SysIcon = sys.icon || FileText;
                   const isSelected = selectedSysParam === sys.id;
-                  const navTo = `/systems/profile?mode=training&sys=${sys.id}`;
+                  const navTo = `/training?sys=${sys.id}`;
 
                   return (
                     <Link
